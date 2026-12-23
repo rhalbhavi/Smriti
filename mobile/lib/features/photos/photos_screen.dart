@@ -1,13 +1,15 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
+import '../../core/models/gentle_recall.dart';
+import '../../core/services/gentle_recall_service.dart';
 import '../memories/memories_screen.dart';
+import '../../shared/widgets/gentle_recall_card.dart';
 
 class _PhotoItem {
-  _PhotoItem({required this.file, required this.bytes, required this.addedAt});
-  final XFile file;
+  _PhotoItem({required this.name, required this.bytes, required this.addedAt});
+  final String name;
   final Uint8List bytes;
   final DateTime addedAt;
   final Set<String> people = {};
@@ -15,7 +17,26 @@ class _PhotoItem {
 }
 
 class PhotosScreen extends StatefulWidget {
-  const PhotosScreen({super.key});
+  const PhotosScreen({
+    super.key,
+    this.recallService,
+    this.recallStories = const [],
+    this.recallSuggestionsEnabled = true,
+    this.contributor,
+    this.onRecallStorySaved,
+    this.onRecallStoryUpdated,
+    this.onRecallStoryDeleted,
+    this.onOpenChatWithContext,
+  });
+
+  final GentleRecallService? recallService;
+  final List<RecallStory> recallStories;
+  final bool recallSuggestionsEnabled;
+  final String? contributor;
+  final ValueChanged<RecallStory>? onRecallStorySaved;
+  final ValueChanged<RecallStory>? onRecallStoryUpdated;
+  final ValueChanged<RecallStory>? onRecallStoryDeleted;
+  final ValueChanged<GentleRecallContext>? onOpenChatWithContext;
 
   @override
   State<PhotosScreen> createState() => _PhotosScreenState();
@@ -23,7 +44,8 @@ class PhotosScreen extends StatefulWidget {
 
 class _PhotosScreenState extends State<PhotosScreen>
     with SingleTickerProviderStateMixin {
-  final _picker = ImagePicker();
+  late final GentleRecallService _recallService =
+      widget.recallService ?? GentleRecallService();
   final List<_PhotoItem> _photos = [];
   final List<String> _albums = [];
   late final TabController _tabs = TabController(length: 5, vsync: this);
@@ -33,20 +55,6 @@ class _PhotosScreenState extends State<PhotosScreen>
   void dispose() {
     _tabs.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickPhotos() async {
-    final selected = await _picker.pickMultiImage(imageQuality: 88);
-    final additions = <_PhotoItem>[];
-    for (final file in selected) {
-      additions.add(_PhotoItem(
-          file: file,
-          bytes: await file.readAsBytes(),
-          addedAt: DateTime.now()));
-    }
-    if (mounted && additions.isNotEmpty) {
-      setState(() => _photos.insertAll(0, additions));
-    }
   }
 
   Future<void> _createAlbum() async {
@@ -86,19 +94,15 @@ class _PhotosScreenState extends State<PhotosScreen>
   @override
   Widget build(BuildContext context) => Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
           child: Row(children: [
             Expanded(
-                child: Text('Photo Album',
+                child: Text('Photos',
                     style: Theme.of(context).textTheme.headlineMedium)),
             IconButton(
                 tooltip: 'Create album',
                 onPressed: _createAlbum,
                 icon: const Icon(Icons.create_new_folder_outlined)),
-            FilledButton.icon(
-                onPressed: _pickPhotos,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Add photos')),
           ]),
         ),
         TabBar(controller: _tabs, isScrollable: true, tabs: const [
@@ -114,16 +118,23 @@ class _PhotosScreenState extends State<PhotosScreen>
           _albumView(),
           _peopleView(),
           _yearsView(),
-          const MemoriesScreen()
+          MemoriesScreen(
+            stories: widget.recallStories,
+            onStorySaved: widget.onRecallStorySaved,
+            onStoryUpdated: widget.onRecallStoryUpdated,
+            onStoryDeleted: widget.onRecallStoryDeleted,
+            recallService: _recallService,
+            recallSuggestionsEnabled: widget.recallSuggestionsEnabled,
+            contributor: widget.contributor,
+          )
         ])),
       ]);
 
   Widget _gallery() => _photos.isEmpty
       ? _empty(
           'Your photo collection',
-          'Choose photographs to add them to Smriti. Only the photos you select are included.',
-          Icons.photo_library_outlined,
-          _pickPhotos)
+          'Your photos will appear here when available.',
+          Icons.photo_library_outlined)
       : Column(children: [
           if (_albums.isNotEmpty)
             SizedBox(
@@ -159,7 +170,7 @@ class _PhotosScreenState extends State<PhotosScreen>
                   itemBuilder: (context, index) {
                     final photo = _filteredPhotos[index];
                     return Semantics(
-                        label: photo.file.name,
+                        label: photo.name,
                         button: true,
                         child: InkWell(
                             borderRadius: BorderRadius.circular(16),
@@ -172,11 +183,8 @@ class _PhotosScreenState extends State<PhotosScreen>
         ]);
 
   Widget _albumView() => _albums.isEmpty
-      ? _empty(
-          'Your albums',
-          'Create an album and add selected photographs to it.',
-          Icons.collections_outlined,
-          _createAlbum)
+      ? _empty('Your albums', 'Create an album to organize your photos.',
+          Icons.collections_outlined, _createAlbum)
       : ListView(padding: const EdgeInsets.all(16), children: [
           for (final album in _albums)
             Card(
@@ -210,9 +218,8 @@ class _PhotosScreenState extends State<PhotosScreen>
     if (names.isEmpty) {
       return _empty(
           'People & Faces',
-          'Open a selected photo and add a verified name. Smriti does not scan your camera roll or recognise identities automatically.',
-          Icons.face_retouching_natural_outlined,
-          _pickPhotos);
+          'People you identify in photos will appear here.',
+          Icons.face_retouching_natural_outlined);
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       for (final name in names)
@@ -232,9 +239,8 @@ class _PhotosScreenState extends State<PhotosScreen>
     if (years.isEmpty) {
       return _empty(
           'Yearly collections',
-          'Selected photos are grouped by the year they were added. Add a photo to start a collection.',
-          Icons.calendar_month_outlined,
-          _pickPhotos);
+          'Photos are grouped into yearly collections when available.',
+          Icons.calendar_month_outlined);
     }
     return ListView(padding: const EdgeInsets.all(16), children: [
       for (final year in years)
@@ -247,8 +253,8 @@ class _PhotosScreenState extends State<PhotosScreen>
     ]);
   }
 
-  Widget _empty(
-          String title, String message, IconData icon, VoidCallback action) =>
+  Widget _empty(String title, String message, IconData icon,
+          [VoidCallback? action]) =>
       Center(
           child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -258,12 +264,11 @@ class _PhotosScreenState extends State<PhotosScreen>
                 Text(title, style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text(message, textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                OutlinedButton(
-                    onPressed: action,
-                    child: Text(title == 'Your albums'
-                        ? 'Create album'
-                        : 'Choose photos'))
+                if (action != null) ...[
+                  const SizedBox(height: 16),
+                  OutlinedButton(
+                      onPressed: action, child: const Text('Create album')),
+                ],
               ])));
 
   Future<void> _openViewer(_PhotoItem photo) async {
@@ -271,6 +276,12 @@ class _PhotosScreenState extends State<PhotosScreen>
         builder: (_) => _PhotoViewer(
             photo: photo,
             albums: _albums,
+            recallService: _recallService,
+            recallStories: widget.recallStories,
+            recallSuggestionsEnabled: widget.recallSuggestionsEnabled,
+            contributor: widget.contributor,
+            onRecallStorySaved: widget.onRecallStorySaved,
+            onOpenChatWithContext: widget.onOpenChatWithContext,
             onChanged: () {
               if (mounted) setState(() {});
             })));
@@ -355,10 +366,24 @@ class _PhotosScreenState extends State<PhotosScreen>
 
 class _PhotoViewer extends StatefulWidget {
   const _PhotoViewer(
-      {required this.photo, required this.albums, required this.onChanged});
+      {required this.photo,
+      required this.albums,
+      required this.onChanged,
+      required this.recallService,
+      required this.recallStories,
+      required this.recallSuggestionsEnabled,
+      required this.onRecallStorySaved,
+      required this.onOpenChatWithContext,
+      this.contributor});
   final _PhotoItem photo;
   final List<String> albums;
   final VoidCallback onChanged;
+  final GentleRecallService recallService;
+  final List<RecallStory> recallStories;
+  final bool recallSuggestionsEnabled;
+  final ValueChanged<RecallStory>? onRecallStorySaved;
+  final ValueChanged<GentleRecallContext>? onOpenChatWithContext;
+  final String? contributor;
   @override
   State<_PhotoViewer> createState() => _PhotoViewerState();
 }
@@ -395,7 +420,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(widget.photo.file.name), actions: [
+      appBar: AppBar(title: Text(widget.photo.name), actions: [
         PopupMenuButton<String>(
             tooltip: 'Photo options',
             onSelected: (value) {
@@ -415,27 +440,67 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                     PopupMenuItem(value: album, child: Text('Add to $album'))
                 ])
       ]),
-      body: Column(children: [
-        Expanded(
-            child: InteractiveViewer(
-                minScale: 0.7,
-                maxScale: 4,
-                child: Center(
-                    child: Image.memory(widget.photo.bytes,
-                        fit: BoxFit.contain)))),
-        ListTile(
-            leading: const Icon(Icons.people_outline),
-            title: const Text('People in this photo'),
-            subtitle: Text(widget.photo.people.isEmpty
-                ? 'No verified people tagged'
-                : widget.photo.people.join(', ')),
-            trailing: IconButton(
-                tooltip: 'Tag a person',
-                onPressed: _tagPerson,
-                icon: const Icon(Icons.person_add_alt_1))),
-        if (widget.photo.album != null)
-          ListTile(
-              leading: const Icon(Icons.photo_album_outlined),
-              title: Text(widget.photo.album!))
-      ]));
+      body: ColoredBox(
+        color: Colors.white,
+        child: Column(children: [
+          Expanded(
+              child: InteractiveViewer(
+                  minScale: 0.7,
+                  maxScale: 4,
+                  child: Center(
+                      child: Image.memory(widget.photo.bytes,
+                          fit: BoxFit.contain)))),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (widget.recallSuggestionsEnabled)
+                    GentleRecallCard(
+                      contextData: GentleRecallContext(
+                        type: RecallContextType.photo,
+                        subject: 'this photograph',
+                        contentId: widget.photo.name,
+                        confirmedDetails: {
+                          if (widget.photo.album != null)
+                            'Album': widget.photo.album!,
+                          if (widget.photo.people.isNotEmpty)
+                            'Confirmed people': widget.photo.people.join(', '),
+                        },
+                        savedStories: widget.recallStories
+                            .where((story) =>
+                                story.contextType == RecallContextType.photo &&
+                                story.contentId == widget.photo.name)
+                            .toList(),
+                        languageCode:
+                            Localizations.localeOf(context).languageCode,
+                      ),
+                      service: widget.recallService,
+                      contributor: widget.contributor,
+                      onStorySaved: widget.onRecallStorySaved,
+                      onOpenChat: widget.onOpenChatWithContext,
+                    ),
+                  ListTile(
+                    leading: const Icon(Icons.people_outline),
+                    title: const Text('People in this photo'),
+                    subtitle: Text(widget.photo.people.isEmpty
+                        ? 'No verified people tagged'
+                        : widget.photo.people.join(', ')),
+                    trailing: IconButton(
+                      tooltip: 'Tag a person',
+                      onPressed: _tagPerson,
+                      icon: const Icon(Icons.person_add_alt_1),
+                    ),
+                  ),
+                  if (widget.photo.album != null)
+                    ListTile(
+                      leading: const Icon(Icons.photo_album_outlined),
+                      title: Text(widget.photo.album!),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ]),
+      ));
 }

@@ -23,9 +23,9 @@ class GlobalVoiceControl extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: const BoxConstraints(maxWidth: 440),
           child: SizedBox(
             width: double.infinity,
             height: 58,

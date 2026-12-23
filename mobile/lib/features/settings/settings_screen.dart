@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/localization/app_strings.dart';
+import '../../shared/widgets/partial_dob_picker.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
@@ -11,16 +12,24 @@ class SettingsScreen extends StatelessWidget {
     required this.onAccountTap,
     this.userName = 'Friend',
     this.onUserNameChanged,
+    this.dob,
+    this.onDobChanged,
+    this.recallSuggestionsEnabled = true,
+    this.onRecallSuggestionsChanged,
   });
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onAccountTap;
   final String userName;
   final ValueChanged<String>? onUserNameChanged;
+  final PartialDateOfBirth? dob;
+  final ValueChanged<PartialDateOfBirth?>? onDobChanged;
+  final bool recallSuggestionsEnabled;
+  final ValueChanged<bool>? onRecallSuggestionsChanged;
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         children: [
           Text(
             AppStrings.of(context).get('settings'),
@@ -37,6 +46,20 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _editName(context),
               ),
             ),
+          if (onDobChanged != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cake_outlined),
+                title: const Text('Date of birth'),
+                subtitle: Text(
+                  (dob == null || dob!.isEmpty)
+                      ? 'Not set (optional)'
+                      : dob!.format(),
+                ),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editDob(context),
+              ),
+            ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.language),
@@ -45,6 +68,7 @@ class SettingsScreen extends StatelessWidget {
               trailing: DropdownButton<Locale>(
                 value: locale,
                 underline: const SizedBox.shrink(),
+                style: Theme.of(context).textTheme.bodyLarge,
                 items: [
                   for (final item in AppStrings.supportedLocales)
                     DropdownMenuItem(
@@ -65,6 +89,17 @@ class SettingsScreen extends StatelessWidget {
               subtitle: Text('Text size and display options'),
             ),
           ),
+          if (onRecallSuggestionsChanged != null)
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('Little Moments suggestions'),
+                subtitle: const Text(
+                    'Show optional story and memory prompts on Home and Chat'),
+                value: recallSuggestionsEnabled,
+                onChanged: onRecallSuggestionsChanged,
+              ),
+            ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined),
@@ -104,6 +139,7 @@ class SettingsScreen extends StatelessWidget {
                   RegExp(r'[\p{L} ]', unicode: true),
                 ),
               ],
+              style: Theme.of(context).textTheme.bodyLarge,
               decoration: const InputDecoration(labelText: 'Your name'),
               onChanged: (_) => setDialogState(() {}),
             ),
@@ -126,6 +162,13 @@ class SettingsScreen extends StatelessWidget {
     controller.dispose();
     if (updated != null && updated.isNotEmpty) {
       onUserNameChanged?.call(updated);
+    }
+  }
+
+  Future<void> _editDob(BuildContext context) async {
+    final picked = await showPartialDobPicker(context, initial: dob);
+    if (picked != null) {
+      onDobChanged?.call(picked.isEmpty ? null : picked);
     }
   }
 }

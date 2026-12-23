@@ -1,0 +1,1503 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../core/models/everyday_records.dart';
+import '../../core/models/music_library.dart';
+import '../../core/models/music_intent.dart';
+import '../../core/services/music_repository.dart';
+import '../../core/services/youtube_music_service.dart';
+import '../../core/theme/app_theme.dart';
+import 'youtube_player_surface.dart';
+
+class MusicScreen extends StatefulWidget {
+  const MusicScreen({
+    super.key,
+    this.contacts = const [],
+    this.repository,
+    this.initialMusicIntent,
+    this.onMusicIntentHandled,
+  });
+
+  final List<ContactRecord> contacts;
+  final MusicRepository? repository;
+  final MusicIntent? initialMusicIntent;
+  final ValueChanged<MusicIntent>? onMusicIntentHandled;
+
+  @override
+  State<MusicScreen> createState() => _MusicScreenState();
+}
+
+class _MusicScreenState extends State<MusicScreen> {
+  static const _uuid = Uuid();
+  late final MusicRepository _repository =
+      widget.repository ?? MusicRepository();
+  final YouTubeMusicService _youtube = YouTubeMusicService();
+  MusicLibrarySnapshot _library = const MusicLibrarySnapshot();
+  bool _loading = true;
+  bool _searching = false;
+  String? _searchError;
+  List<MusicItem> _searchResults = const [];
+  final _queryController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant MusicScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final intent = widget.initialMusicIntent;
+    if (intent != null && intent != oldWidget.initialMusicIntent) {
+      unawaited(_applyMusicIntent(intent));
+    }
+  }
+
+  @override
+  void dispose() {
+    _queryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final loaded = await _repository.load();
+    if (!mounted) return;
+    setState(() {
+      _library = loaded;
+      _loading = false;
+    });
+    if (loaded.playlists.isEmpty) {
+      await _update(loaded.copyWith(playlists: [
+        MusicPlaylist(
+          id: _uuid.v4(),
+          name: 'My Favorite Songs',
+          description: 'Songs I enjoy, brought together in one place.',
+          isFavorite: true,
+        ),
+      ]));
+    }
+    final favorite = _favoritePlaylist;
+    if (_library.preferences.isNotEmpty &&
+        (favorite?.lastRefreshedAt == null ||
+            DateTime.now().difference(favorite!.lastRefreshedAt!) >=
+                const Duration(days: 7))) {
+      unawaited(_refreshFavoritePlaylist(showMessage: false));
+    }
+    final intent = widget.initialMusicIntent;
+    if (intent != null) await _applyMusicIntent(intent);
+  }
+
+  MusicPlaylist? get _favoritePlaylist =>
+      _library.playlists.where((playlist) => playlist.isFavorite).firstOrNull;
+
+  Future<void> _refreshFavoritePlaylist({bool showMessage = true}) async {
+    if (_searching) return;
+    final favorite = _favoritePlaylist;
+    if (favorite == null || _library.preferences.isEmpty) {
+      if (showMessage) _message('Add a music preference first.');
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final results = <MusicItem>[];
+      for (final preference in _library.preferences.take(5)) {
+        results.addAll(await _youtube.search(preference));
+      }
+      final priorAutoIds = favorite.autoRecommendedVideoIds.toSet();
+      final preservedIds =
+          favorite.videoIds.where((id) => !priorAutoIds.contains(id)).toSet();
+      final knownIds = _library.items.map((item) => item.videoId).toSet();
+      final recommendations = <MusicItem>[];
+      final recommendationIds = <String>{};
+      for (final item in results) {
+        if (preservedIds.contains(item.videoId) ||
+            _library.likedVideoIds.contains(item.videoId) ||
+            !recommendationIds.add(item.videoId)) {
+          continue;
+        }
+        recommendations.add(item);
+        if (recommendations.length == 12) break;
+      }
+      final autoIds = recommendations.map((item) => item.videoId).toList();
+      final newItems = [
+        ..._library.items,
+        ...recommendations.where((item) => !knownIds.contains(item.videoId)),
+      ];
+      final likedIds = _library.likedVideoIds.where(
+          (id) => knownIds.contains(id) || recommendationIds.contains(id));
+      final updatedPlaylist = favorite.copyWith(
+        videoIds: {...preservedIds, ...likedIds, ...autoIds}.toList(),
+        autoRecommendedVideoIds: autoIds,
+        updatedAt: DateTime.now(),
+        lastRefreshedAt: DateTime.now(),
+      );
+      await _update(_library.copyWith(
+        items: newItems,
+        playlists: _library.playlists
+            .map((playlist) =>
+                playlist.id == favorite.id ? updatedPlaylist : playlist)
+            .toList(),
+      ));
+      if (showMessage) _message('Favorite songs refreshed from your tastes.');
+    } on YouTubeMusicException catch (error) {
+      if (showMessage) _message(error.message);
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _applyMusicIntent(MusicIntent intent) async {
+    final event = MusicIntent(
+      eventType: intent.eventType,
+      value: intent.value,
+      source: intent.source,
+      createdAt: DateTime.now(),
+    );
+    if (intent.eventType == 'music_requested') {
+      await _update(_library.copyWith(
+          events: [..._library.events, event].take(200).toList()));
+      _queryController.text = intent.value;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _searchMusic();
+      });
+    } else if (intent.eventType == 'music_preference_confirmed') {
+      final preferences = _library.preferences
+              .any((item) => item.toLowerCase() == intent.value.toLowerCase())
+          ? _library.preferences
+          : [..._library.preferences, intent.value];
+      await _update(_library.copyWith(
+        preferences: preferences,
+        events: [..._library.events, event].take(200).toList(),
+      ));
+    } else if (intent.eventType == 'music_import_link') {
+      await _addSong(initialLink: intent.value);
+    } else if (intent.eventType == 'music_create_playlist') {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Create this playlist?'),
+          content: Text('Create a playlist called “${intent.value}”?'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Create')),
+          ],
+        ),
+      );
+      if (accepted == true && mounted) {
+        if (_library.playlists.any((playlist) =>
+            playlist.name.toLowerCase() == intent.value.toLowerCase())) {
+          _message('A playlist with that name already exists.');
+        } else {
+          await _update(_library.copyWith(playlists: [
+            ..._library.playlists,
+            MusicPlaylist(id: _uuid.v4(), name: intent.value),
+          ]));
+          _message('Playlist created.');
+        }
+      }
+    }
+    widget.onMusicIntentHandled?.call(intent);
+  }
+
+  Future<void> _update(MusicLibrarySnapshot value) async {
+    setState(() => _library = value);
+    await _repository.save(value);
+  }
+
+  MusicItem? _item(String id) =>
+      _library.items.where((item) => item.videoId == id).firstOrNull;
+
+  String _videoId(String input) {
+    final uri = Uri.tryParse(input.trim());
+    if (uri == null) return '';
+    final host = uri.host.toLowerCase();
+    if (host == 'youtu.be') {
+      return uri.pathSegments.isEmpty
+          ? ''
+          : _validVideoId(uri.pathSegments.first);
+    }
+    if ({'youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com'}
+        .contains(host)) {
+      if (uri.path == '/watch') {
+        return _validVideoId(uri.queryParameters['v'] ?? '');
+      }
+      if (uri.pathSegments.length >= 2 &&
+          {'embed', 'shorts', 'live'}.contains(uri.pathSegments.first)) {
+        return _validVideoId(uri.pathSegments[1]);
+      }
+    }
+    return '';
+  }
+
+  String _validVideoId(String id) =>
+      RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(id) ? id : '';
+
+  String _whatsAppPhone(String input) {
+    var value = input.trim();
+    if (value.startsWith('00')) value = '+${value.substring(2)}';
+    if (!value.startsWith('+')) return '';
+    final digits = value.substring(1).replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 8 && digits.length <= 15 ? digits : '';
+  }
+
+  Future<void> _addSong({String? initialLink}) async {
+    final link = TextEditingController(text: initialLink ?? '');
+    final title = TextEditingController();
+    final artist = TextEditingController();
+    String? sharedByContact;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add a song link'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: link,
+                autofocus: true,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: 'YouTube link',
+                  hintText: 'Paste a song link',
+                  suffixIcon: IconButton(
+                    tooltip: 'Paste YouTube link',
+                    icon: const Icon(Icons.content_paste),
+                    onPressed: () async {
+                      final value =
+                          await Clipboard.getData(Clipboard.kTextPlain);
+                      if (value?.text != null) link.text = value!.text!;
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: title,
+                decoration: const InputDecoration(
+                    labelText: 'Song title (optional if online lookup works)'),
+              ),
+              TextField(
+                controller: artist,
+                decoration:
+                    const InputDecoration(labelText: 'Artist (optional)'),
+              ),
+              if (widget.contacts.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: sharedByContact,
+                  decoration: const InputDecoration(
+                      labelText: 'Shared with me by (optional)'),
+                  items: [
+                    for (final contact in widget.contacts)
+                      DropdownMenuItem(
+                        value: contact.name,
+                        child: Text(contact.relationshipConfirmed &&
+                                contact.relationship.trim().isNotEmpty
+                            ? '${contact.name} (${contact.relationship})'
+                            : contact.name),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setDialogState(() => sharedByContact = value),
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'Online lookup uses YouTube metadata. Enter a title yourself if lookup is unavailable.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Save song')),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    final id = _videoId(link.text);
+    if (id.isEmpty) {
+      _message('Enter a valid YouTube link.');
+      return;
+    }
+    if (_item(id) != null) {
+      _message('This song is already in My Library.');
+      return;
+    }
+    MusicItem? metadata;
+    if (title.text.trim().isEmpty) {
+      try {
+        metadata = await _youtube.lookupVideo(id);
+      } on YouTubeMusicException catch (error) {
+        _message(error.message);
+        return;
+      }
+      if (metadata == null) {
+        _message('YouTube could not verify that public video.');
+        return;
+      }
+    }
+    final item = MusicItem(
+      videoId: id,
+      title: title.text.trim().isNotEmpty ? title.text.trim() : metadata!.title,
+      artist: artist.text.trim().isNotEmpty
+          ? artist.text.trim()
+          : metadata?.artist ?? '',
+      thumbnailUrl: metadata?.thumbnailUrl.isNotEmpty == true
+          ? metadata!.thumbnailUrl
+          : 'https://i.ytimg.com/vi/$id/hqdefault.jpg',
+      addedAt: DateTime.now(),
+    );
+    final shares = [..._library.shareIntents];
+    if (sharedByContact != null) {
+      shares.add({
+        'direction': 'incoming',
+        'video_id': id,
+        'contact_name': sharedByContact,
+        'status': 'imported_by_user',
+        'source': 'manual_link_import',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    }
+    await _update(_library.copyWith(
+      items: [..._library.items, item],
+      shareIntents: shares,
+      events: [
+        ..._library.events,
+        MusicIntent(
+          eventType: 'music_saved',
+          value: item.title,
+          videoId: item.videoId,
+          source: sharedByContact == null ? 'manual_import' : 'shared_import',
+          createdAt: DateTime.now(),
+        ),
+      ].take(200).toList(),
+    ));
+    _message('Added to My Library.');
+  }
+
+  Future<void> _searchMusic() async {
+    final query = _queryController.text.trim();
+    if (query.length < 2) {
+      _message('Enter a song, artist, or style to search.');
+      return;
+    }
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final items = await _youtube.search(query);
+      if (!mounted) return;
+      setState(() => _searchResults = items);
+    } on YouTubeMusicException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _searchResults = const [];
+        _searchError = error.message;
+      });
+    } finally {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
+  Future<void> _saveSearchResult(MusicItem item) async {
+    if (_item(item.videoId) != null) {
+      _message('This song is already in My Library.');
+      return;
+    }
+    await _update(_library.copyWith(
+      items: [..._library.items, item.copyWithAddedAt(DateTime.now())],
+      events: [
+        ..._library.events,
+        MusicIntent(
+          eventType: 'music_saved',
+          value: item.title,
+          videoId: item.videoId,
+          source: 'youtube_search',
+          createdAt: DateTime.now(),
+        ),
+      ].take(200).toList(),
+    ));
+    _message('Saved in My Library.');
+  }
+
+  Future<void> _addPreference() async {
+    final input = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a music preference'),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          decoration:
+              const InputDecoration(labelText: 'Genre, style, or language'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, input.text.trim()),
+              child: const Text('Add')),
+        ],
+      ),
+    );
+    if (value == null || value.isEmpty) return;
+    if (_library.preferences
+        .any((item) => item.toLowerCase() == value.toLowerCase())) {
+      return;
+    }
+    await _update(_library.copyWith(
+      preferences: [..._library.preferences, value],
+      events: [
+        ..._library.events,
+        MusicIntent(
+          eventType: 'music_preference_confirmed',
+          value: value,
+          source: 'music_screen',
+          createdAt: DateTime.now(),
+        ),
+      ].take(200).toList(),
+    ));
+  }
+
+  Future<void> _toggleLike(MusicItem item) async {
+    final next = {..._library.likedVideoIds};
+    if (!next.add(item.videoId)) next.remove(item.videoId);
+    await _update(_library.copyWith(
+      likedVideoIds: next,
+      events: [
+        ..._library.events,
+        MusicIntent(
+          eventType:
+              next.contains(item.videoId) ? 'music_liked' : 'music_unliked',
+          value: item.title,
+          videoId: item.videoId,
+          source: 'music_screen',
+          createdAt: DateTime.now(),
+        ),
+      ].take(200).toList(),
+    ));
+  }
+
+  Future<void> _createPlaylist() async {
+    final input = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Create a playlist'),
+        content: TextField(
+          controller: input,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Playlist name'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, input.text.trim()),
+              child: const Text('Create')),
+        ],
+      ),
+    );
+    if (value == null || value.isEmpty) return;
+    if (_library.playlists
+        .any((p) => p.name.toLowerCase() == value.toLowerCase())) {
+      _message('A playlist with that name already exists.');
+      return;
+    }
+    await _update(_library.copyWith(playlists: [
+      ..._library.playlists,
+      MusicPlaylist(id: _uuid.v4(), name: value),
+    ]));
+  }
+
+  Future<void> _addToPlaylist(MusicItem item) async {
+    final available = _library.playlists
+        .where((p) => !p.videoIds.contains(item.videoId))
+        .toList();
+    if (available.isEmpty) {
+      _message('This song is already in each of your playlists.');
+      return;
+    }
+    final selected = await showDialog<MusicPlaylist>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Add to a playlist'),
+        children: [
+          for (final playlist in available)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, playlist),
+              child: Text(playlist.name),
+            ),
+        ],
+      ),
+    );
+    if (selected == null) return;
+    await _update(_library.copyWith(
+      playlists: _library.playlists
+          .map((p) => p.id == selected.id
+              ? p.copyWith(
+                  videoIds: [...p.videoIds, item.videoId],
+                  updatedAt: DateTime.now(),
+                )
+              : p)
+          .toList(),
+    ));
+  }
+
+  Future<void> _renamePlaylist(MusicPlaylist playlist) async {
+    final controller = TextEditingController(text: playlist.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rename playlist'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Playlist name'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty || name == playlist.name) return;
+    if (_library.playlists.any((item) =>
+        item.id != playlist.id &&
+        item.name.toLowerCase() == name.toLowerCase())) {
+      _message('A playlist with that name already exists.');
+      return;
+    }
+    await _update(_library.copyWith(
+      playlists: _library.playlists
+          .map((item) => item.id == playlist.id
+              ? item.copyWith(name: name, updatedAt: DateTime.now())
+              : item)
+          .toList(),
+    ));
+  }
+
+  Future<void> _removeFromPlaylist(
+      MusicPlaylist playlist, MusicItem item) async {
+    await _update(_library.copyWith(
+      playlists: _library.playlists
+          .map((current) => current.id == playlist.id
+              ? current.copyWith(
+                  videoIds: current.videoIds
+                      .where((id) => id != item.videoId)
+                      .toList(),
+                  updatedAt: DateTime.now(),
+                )
+              : current)
+          .toList(),
+    ));
+  }
+
+  Future<void> _createMusicGroup() async {
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add a music group'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Group name'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, controller.text.trim()),
+              child: const Text('Add group')),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    if (_library.groups
+        .any((group) => group.name.toLowerCase() == name.toLowerCase())) {
+      _message('A group with that name already exists.');
+      return;
+    }
+    await _update(_library.copyWith(groups: [
+      ..._library.groups,
+      MusicGroup(id: _uuid.v4(), name: name),
+    ]));
+  }
+
+  Future<void> _shareWith(MusicItem item) async {
+    final available = widget.contacts
+        .where((contact) => _whatsAppPhone(contact.phone).isNotEmpty)
+        .toList();
+    if (available.isEmpty && _library.groups.isEmpty) {
+      _message(
+          'Add an international phone number beginning with + in My Contacts first.');
+      return;
+    }
+    final selected = <ContactRecord>{};
+    final selectedGroups = <String>{};
+    var contactQuery = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Share this song with'),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Search contacts',
+                  prefixIcon: Icon(Icons.search),
+                ),
+                onChanged: (value) => setDialogState(
+                    () => contactQuery = value.trim().toLowerCase()),
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 340),
+                child: ListView(shrinkWrap: true, children: [
+                  for (final contact in available.where(
+                      (item) => item.name.toLowerCase().contains(contactQuery)))
+                    CheckboxListTile(
+                      value: selected.contains(contact),
+                      title: Text(contact.name),
+                      subtitle: Text(contact.relationshipConfirmed &&
+                              contact.relationship.trim().isNotEmpty
+                          ? '${contact.relationship} · ${contact.phone}'
+                          : contact.phone),
+                      onChanged: (value) => setDialogState(() {
+                        if (value == true) {
+                          selected.add(contact);
+                        } else {
+                          selected.remove(contact);
+                        }
+                      }),
+                    ),
+                  if (_library.groups.isNotEmpty) ...[
+                    const Divider(),
+                    const ListTile(
+                      dense: true,
+                      title: Text('My groups'),
+                      subtitle: Text(
+                          'Choose the group here, then confirm in WhatsApp. Smriti does not read group membership.'),
+                    ),
+                    for (final group in _library.groups)
+                      CheckboxListTile(
+                        value: selectedGroups.contains(group.id),
+                        title: Text(group.name),
+                        subtitle: const Text('WhatsApp group'),
+                        onChanged: (value) => setDialogState(() {
+                          if (value == true) {
+                            selectedGroups.add(group.id);
+                          } else {
+                            selectedGroups.remove(group.id);
+                          }
+                        }),
+                      ),
+                  ],
+                ]),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel')),
+            FilledButton(
+              onPressed: selected.isEmpty && selectedGroups.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(
+                  'Continue to WhatsApp (${selected.length + selectedGroups.length})'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    final selectedContacts = selected.toList();
+    final intents = [..._library.shareIntents];
+    for (var index = 0; index < selectedContacts.length; index++) {
+      final contact = selectedContacts[index];
+      final phone = _whatsAppPhone(contact.phone);
+      final text = 'Thought you might enjoy this song! ${item.title}'
+          '${item.artist.isEmpty ? '' : ' — ${item.artist}'} ${item.videoUrl}';
+      final uri = Uri.https('wa.me', '/$phone', {'text': text});
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      intents.add({
+        'direction': 'outgoing',
+        'video_id': item.videoId,
+        'contact_name': contact.name,
+        'status': opened ? 'share_initiated' : 'prepared',
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      await _update(_library.copyWith(
+        shareIntents: [...intents],
+        events: [
+          ..._library.events,
+          MusicIntent(
+            eventType: 'music_shared',
+            value: contact.name,
+            videoId: item.videoId,
+            source: 'whatsapp_handoff',
+            createdAt: DateTime.now(),
+          ),
+        ].take(200).toList(),
+      ));
+      if (!opened && mounted) {
+        await Clipboard.setData(ClipboardData(text: text));
+        _message('WhatsApp could not open. The song link was copied.');
+      }
+      if (index < selectedContacts.length - 1 && mounted) {
+        final proceed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Continue sharing?'),
+            content: Text(
+                'Next: ${selectedContacts[index + 1].name}. Complete or cancel the current share in WhatsApp first.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Stop')),
+              FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Next person')),
+            ],
+          ),
+        );
+        if (proceed != true) break;
+      }
+    }
+    for (final groupId in selectedGroups) {
+      final group =
+          _library.groups.where((entry) => entry.id == groupId).firstOrNull;
+      if (group == null) continue;
+      final text = 'Thought you might enjoy this song! ${item.title}'
+          '${item.artist.isEmpty ? '' : ' — ${item.artist}'} ${item.videoUrl}';
+      final opened = await launchUrl(
+        Uri.https('wa.me', '/', {'text': text}),
+        mode: LaunchMode.externalApplication,
+      );
+      var userConfirmedSent = false;
+      if (opened && mounted) {
+        userConfirmedSent = await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('Share with ${group.name}?'),
+                content: const Text(
+                    'Smriti cannot verify the WhatsApp recipient. Confirm only if you sent it to this group.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Not sent')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('I sent it')),
+                ],
+              ),
+            ) ??
+            false;
+      }
+      final groupIntent = {
+        'direction': 'outgoing_group',
+        'video_id': item.videoId,
+        'group_id': group.id,
+        'group_name': group.name,
+        'status': userConfirmedSent
+            ? 'user_confirmed_sent'
+            : opened
+                ? 'share_initiated'
+                : 'prepared',
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      await _update(_library.copyWith(
+        shareIntents: [..._library.shareIntents, groupIntent],
+        events: [
+          ..._library.events,
+          MusicIntent(
+            eventType: 'music_shared',
+            value: group.name,
+            videoId: item.videoId,
+            source: userConfirmedSent
+                ? 'user_confirmed_group_share'
+                : 'whatsapp_group_handoff',
+            createdAt: DateTime.now(),
+          ),
+        ].take(200).toList(),
+      ));
+      if (!opened) {
+        await Clipboard.setData(ClipboardData(text: text));
+        _message('WhatsApp could not open. The song link was copied.');
+      }
+    }
+    if (mounted) {
+      _message(
+          'Sharing was prepared in WhatsApp. Sending and delivery are not confirmed by Smriti.');
+    }
+  }
+
+  Future<void> _play(MusicItem item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: SizedBox(
+          width:
+              (MediaQuery.sizeOf(dialogContext).width - 24).clamp(280.0, 720.0),
+          height: (MediaQuery.sizeOf(dialogContext).height - 60)
+              .clamp(280.0, 440.0),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  child: Text(item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge),
+                ),
+                IconButton(
+                  tooltip: _library.likedVideoIds.contains(item.videoId)
+                      ? 'Unlike song'
+                      : 'Like song',
+                  onPressed: () => _toggleLike(item),
+                  icon: Icon(_library.likedVideoIds.contains(item.videoId)
+                      ? Icons.favorite
+                      : Icons.favorite_border),
+                ),
+                IconButton(
+                  tooltip: 'Share with',
+                  onPressed: () => _shareWith(item),
+                  icon: const Icon(Icons.share_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Close player',
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ]),
+              if (item.artist.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(item.artist),
+                ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: YouTubePlayerSurface(
+                  videoId: item.videoId,
+                  onPlaybackStarted: () => _recordPlaybackStarted(item),
+                  onError: (message) {
+                    Navigator.of(dialogContext).pop();
+                    _message(message);
+                  },
+                  onOpenExternal: () => _openExternal(item),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openExternal(MusicItem item) async {
+    final opened = await launchUrl(Uri.parse(item.videoUrl),
+        mode: LaunchMode.externalApplication);
+    if (!opened && mounted) _message('YouTube could not be opened.');
+  }
+
+  Future<void> _recordPlaybackStarted(MusicItem item) async {
+    final timestamp = DateTime.now();
+    final playedAt = {..._library.playedAtByVideoId, item.videoId: timestamp};
+    final recent = [
+      item.videoId,
+      ..._library.recentVideoIds.where((id) => id != item.videoId),
+    ].take(30).toList();
+    await _update(_library.copyWith(
+      items: _item(item.videoId) == null
+          ? [..._library.items, item]
+          : _library.items,
+      recentVideoIds: recent,
+      playedAtByVideoId: playedAt,
+      events: [
+        ..._library.events,
+        MusicIntent(
+          eventType: 'music_playback_started',
+          value: item.title,
+          videoId: item.videoId,
+          source: 'youtube_iframe',
+          createdAt: timestamp,
+        ),
+      ].take(200).toList(),
+    ));
+  }
+
+  void _message(String value) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(value)));
+
+  String _dateLabel(DateTime value) =>
+      '${value.day}/${value.month}/${value.year}';
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      children: [
+        Row(children: [
+          Expanded(
+              child: Text('My Library',
+                  style: Theme.of(context).textTheme.headlineMedium)),
+          FilledButton.icon(
+              onPressed: _addSong,
+              icon: const Icon(Icons.add_link),
+              label: const Text('Add song')),
+        ]),
+        const SizedBox(height: 18),
+        _sectionHeading('Music I enjoy',
+            trailing: IconButton(
+                tooltip: 'Add a music preference',
+                onPressed: _addPreference,
+                icon: const Icon(Icons.add_circle_outline))),
+        if (_library.preferences.isEmpty)
+          _empty('Add music styles or languages I enjoy.')
+        else
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, children: [
+              for (final preference in _library.preferences)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InputChip(
+                    label: Text(preference),
+                    onDeleted: () => _update(_library.copyWith(
+                        preferences: _library.preferences
+                            .where((p) => p != preference)
+                            .toList())),
+                  ),
+                ),
+            ]),
+          ),
+        const SizedBox(height: 18),
+        _sectionHeading(
+            _library.items.isEmpty ? 'Explore Music' : 'My saved songs',
+            trailing: TextButton.icon(
+                onPressed: _addSong,
+                icon: const Icon(Icons.add_link),
+                label: const Text('Add a song'))),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _queryController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _searchMusic(),
+              decoration: const InputDecoration(
+                labelText: 'Search YouTube music',
+                prefixIcon: Icon(Icons.search),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton(
+            onPressed: _searching ? null : _searchMusic,
+            child: _searching
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Search'),
+          ),
+        ]),
+        if (_searchError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child:
+                Text(_searchError!, style: const TextStyle(color: Colors.red)),
+          ),
+        if (_searchResults.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 220,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _searchResults.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) =>
+                  _searchResultCard(_searchResults[index]),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        if (_library.items.isEmpty)
+          _empty(
+              'Search YouTube or paste a link to save music in My Library. Search needs an authenticated account and configured API service.')
+        else
+          SizedBox(
+            height: 244,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _library.items.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) =>
+                  SizedBox(width: 184, child: _songCard(_library.items[index])),
+            ),
+          ),
+        const SizedBox(height: 20),
+        _sectionHeading(
+          'Music with my People',
+          trailing: FilledButton.tonalIcon(
+            onPressed: _createMusicGroup,
+            icon: const Icon(Icons.group_add_outlined),
+            label: const Text('Add group'),
+          ),
+        ),
+        _musicWithPeople(),
+        const SizedBox(height: 20),
+        _sectionHeading('Recently Played'),
+        if (_library.recentVideoIds.isEmpty)
+          _empty('Songs I listen to will appear here.')
+        else
+          ..._library.recentVideoIds
+              .map(_item)
+              .whereType<MusicItem>()
+              .take(5)
+              .map(_songRow),
+        const SizedBox(height: 20),
+        _sectionHeading('Continue Listening'),
+        if (_library.recentVideoIds.isEmpty)
+          _empty('Songs I listen to will appear here.')
+        else
+          SizedBox(
+            height: 160,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _library.recentVideoIds.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final item = _item(_library.recentVideoIds[index]);
+                return item == null
+                    ? const SizedBox.shrink()
+                    : SizedBox(width: 300, child: _songRow(item));
+              },
+            ),
+          ),
+        const SizedBox(height: 20),
+        _sectionHeading('My Playlists',
+            trailing: FilledButton.tonalIcon(
+                onPressed: _createPlaylist,
+                icon: const Icon(Icons.add),
+                label: const Text('New playlist'))),
+        LayoutBuilder(builder: (context, constraints) {
+          final count = constraints.maxWidth >= 940
+              ? 3
+              : constraints.maxWidth >= 620
+                  ? 2
+                  : 1;
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: _library.playlists.length,
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: count,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 188,
+            ),
+            itemBuilder: (context, index) =>
+                _playlistCard(_library.playlists[index]),
+          );
+        }),
+        const SizedBox(height: 20),
+        _sectionHeading('Liked Songs'),
+        if (_library.likedVideoIds.isEmpty)
+          _empty('Songs I like will appear here.')
+        else
+          ..._library.likedVideoIds
+              .map(_item)
+              .whereType<MusicItem>()
+              .map(_songRow),
+        const SizedBox(height: 20),
+        _sectionHeading('Music Shared with Me'),
+        _incomingMusic(),
+        const SizedBox(height: 18),
+        const Text(
+            'Cloud sync needs a signed-in Supabase account and the music migration. Search needs the configured Smriti API. Web playback uses YouTube’s embedded player; other platforms open YouTube.',
+            style: TextStyle(color: AppTheme.ink, fontSize: 14)),
+      ],
+    );
+  }
+
+  Widget _sectionHeading(String title, {Widget? trailing}) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(children: [
+          Expanded(
+              child:
+                  Text(title, style: Theme.of(context).textTheme.titleLarge)),
+          if (trailing != null) trailing,
+        ]),
+      );
+
+  Widget _empty(String text) => Card(
+        color: AppTheme.goldSoft.withValues(alpha: 0.45),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(children: [
+            const Icon(Icons.music_note_outlined, size: 26),
+            const SizedBox(width: 12),
+            Expanded(
+                child:
+                    Text(text, style: Theme.of(context).textTheme.bodyLarge)),
+          ]),
+        ),
+      );
+
+  Widget _songCard(MusicItem item) => Card(
+        clipBehavior: Clip.antiAlias,
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: _artwork(item, fit: BoxFit.cover)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 8, 6),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 16)),
+              Text(item.artist.isEmpty ? 'Artist not entered' : item.artist,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              Row(children: [
+                IconButton(
+                    tooltip: 'Play on YouTube',
+                    onPressed: () => _play(item),
+                    icon: const Icon(Icons.play_circle_outline)),
+                IconButton(
+                    tooltip: _library.likedVideoIds.contains(item.videoId)
+                        ? 'Unlike song'
+                        : 'Like song',
+                    onPressed: () => _toggleLike(item),
+                    icon: Icon(_library.likedVideoIds.contains(item.videoId)
+                        ? Icons.favorite
+                        : Icons.favorite_border)),
+                IconButton(
+                    tooltip: 'Add to playlist',
+                    onPressed: () => _addToPlaylist(item),
+                    icon: const Icon(Icons.playlist_add)),
+                IconButton(
+                    tooltip: 'Share with',
+                    onPressed: () => _shareWith(item),
+                    icon: const Icon(Icons.share_outlined)),
+              ]),
+            ]),
+          ),
+        ]),
+      );
+
+  Widget _searchResultCard(MusicItem item) => SizedBox(
+        width: 196,
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: _artwork(item, fit: BoxFit.cover)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(item.artist,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    Row(children: [
+                      IconButton(
+                        tooltip: 'Play on YouTube',
+                        onPressed: () => _play(item),
+                        icon: const Icon(Icons.play_circle_outline),
+                      ),
+                      IconButton(
+                        tooltip: 'Save in My Library',
+                        onPressed: () => _saveSearchResult(item),
+                        icon: const Icon(Icons.library_add_outlined),
+                      ),
+                      IconButton(
+                        tooltip: 'Share with',
+                        onPressed: () => _shareWith(item),
+                        icon: const Icon(Icons.share_outlined),
+                      ),
+                    ]),
+                  ]),
+            ),
+          ]),
+        ),
+      );
+
+  Widget _songRow(MusicItem item) => Card(
+        child: ListTile(
+          leading: SizedBox(
+              width: 52, height: 52, child: _artwork(item, fit: BoxFit.cover)),
+          title: Text(item.title),
+          subtitle: Text(item.artist),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: _library.likedVideoIds.contains(item.videoId)
+                  ? 'Unlike song'
+                  : 'Like song',
+              onPressed: () => _toggleLike(item),
+              icon: Icon(_library.likedVideoIds.contains(item.videoId)
+                  ? Icons.favorite
+                  : Icons.favorite_border),
+            ),
+            IconButton(
+                tooltip: 'Share with',
+                onPressed: () => _shareWith(item),
+                icon: const Icon(Icons.share_outlined)),
+            IconButton(
+                tooltip: 'Play on YouTube',
+                onPressed: () => _play(item),
+                icon: const Icon(Icons.play_arrow)),
+          ]),
+        ),
+      );
+
+  Widget _musicWithPeople() {
+    final grouped = <String, List<MusicItem>>{};
+    final groupedById = <String, List<MusicItem>>{};
+    for (final intent in _library.shareIntents) {
+      if (intent['direction'] == 'incoming') continue;
+      if (intent['direction'] == 'outgoing_group') {
+        if (intent['status'] != 'user_confirmed_sent') continue;
+        final groupId = intent['group_id'] as String?;
+        final videoId = intent['video_id'] as String?;
+        final item = videoId == null ? null : _item(videoId);
+        if (groupId == null || item == null) continue;
+        final songs = groupedById.putIfAbsent(groupId, () => []);
+        if (!songs.any((song) => song.videoId == item.videoId)) songs.add(item);
+        continue;
+      }
+      final contactName = intent['contact_name'] as String?;
+      final videoId = intent['video_id'] as String?;
+      final item = videoId == null ? null : _item(videoId);
+      if (contactName == null || item == null) continue;
+      final songs = grouped.putIfAbsent(contactName, () => []);
+      if (!songs.any((song) => song.videoId == item.videoId)) songs.add(item);
+    }
+    if (grouped.isEmpty && groupedById.isEmpty) {
+      return _empty(widget.contacts.isEmpty
+          ? 'Add people in My Contacts. Songs I share with them will appear here.'
+          : 'Songs I share with my people will appear here.');
+    }
+    return Column(children: [
+      for (final entry in grouped.entries.take(3))
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                'Songs I Shared with ${_contactLabel(entry.key)}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              for (final item in entry.value)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(item.artist),
+                  trailing: IconButton(
+                    tooltip: 'Play on YouTube',
+                    onPressed: () => _play(item),
+                    icon: const Icon(Icons.play_arrow),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+      for (final group
+          in _library.groups.where((item) => groupedById.containsKey(item.id)))
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Songs I Shared with ${group.name}',
+                  style: Theme.of(context).textTheme.titleMedium),
+              for (final item in groupedById[group.id] ?? const <MusicItem>[])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(item.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: const Text('You confirmed sharing this song.'),
+                  trailing: IconButton(
+                    tooltip: 'Play on YouTube',
+                    onPressed: () => _play(item),
+                    icon: const Icon(Icons.play_arrow),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+    ]);
+  }
+
+  Widget _incomingMusic() {
+    final incoming = _library.shareIntents
+        .where((intent) => intent['direction'] == 'incoming')
+        .toList();
+    if (incoming.isEmpty) {
+      return _empty('Songs I save from a shared link will appear here.');
+    }
+    return Column(children: [
+      for (final intent in incoming)
+        if (_item(intent['video_id'] as String? ?? '') case final item?)
+          Card(
+            child: ListTile(
+              title: Text(item.title),
+              subtitle: Text(
+                intent['contact_name'] is String
+                    ? 'Shared by ${_contactLabel(intent['contact_name'] as String)}'
+                    : 'Saved from a link',
+              ),
+              trailing: IconButton(
+                tooltip: 'Play on YouTube',
+                onPressed: () => _play(item),
+                icon: const Icon(Icons.play_arrow),
+              ),
+            ),
+          ),
+    ]);
+  }
+
+  String _contactLabel(String name) {
+    final contact =
+        widget.contacts.where((item) => item.name == name).firstOrNull;
+    if (contact == null ||
+        !contact.relationshipConfirmed ||
+        contact.relationship.trim().isEmpty) {
+      return name;
+    }
+    return '$name (${contact.relationship})';
+  }
+
+  Widget _artwork(MusicItem item, {required BoxFit fit}) => Image.network(
+        item.thumbnailUrl,
+        fit: fit,
+        errorBuilder: (_, __, ___) => const ColoredBox(
+          color: AppTheme.peach,
+          child: Center(child: Icon(Icons.music_note_outlined, size: 32)),
+        ),
+      );
+
+  Widget _playlistCard(MusicPlaylist playlist) {
+    final songs = playlist.videoIds.map(_item).whereType<MusicItem>().toList();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(playlist.isFavorite ? Icons.favorite : Icons.queue_music),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(playlist.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w700))),
+            if (playlist.isFavorite)
+              IconButton(
+                tooltip: 'Refresh favorite songs',
+                onPressed: _searching ? null : () => _refreshFavoritePlaylist(),
+                icon: const Icon(Icons.refresh),
+              ),
+            PopupMenuButton<String>(
+              tooltip: 'Playlist options',
+              onSelected: (value) {
+                if (value == 'rename') _renamePlaylist(playlist);
+                if (value == 'delete' && !playlist.isFavorite) {
+                  _update(_library.copyWith(
+                      playlists: _library.playlists
+                          .where((p) => p.id != playlist.id)
+                          .toList()));
+                }
+              },
+              itemBuilder: (_) => playlist.isFavorite
+                  ? const []
+                  : const [
+                      PopupMenuItem(value: 'rename', child: Text('Rename')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+            ),
+          ]),
+          Text(playlist.isFavorite
+              ? 'Songs I enjoy, brought together in one place. '
+                  '${playlist.lastRefreshedAt == null ? 'Not refreshed yet' : 'Last refreshed ${_dateLabel(playlist.lastRefreshedAt!)}'}'
+              : '${songs.length} songs'),
+          const SizedBox(height: 4),
+          Expanded(
+              child: songs.isEmpty
+                  ? const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Songs I add will appear here.'))
+                  : ListView(children: [
+                      for (final item in songs)
+                        ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(item.title,
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                          onTap: () => _play(item),
+                          trailing:
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                            IconButton(
+                              tooltip: 'Share with',
+                              onPressed: () => _shareWith(item),
+                              icon: const Icon(Icons.share_outlined),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove from playlist',
+                              onPressed: () =>
+                                  _removeFromPlaylist(playlist, item),
+                              icon: const Icon(Icons.remove_circle_outline),
+                            ),
+                          ]),
+                        ),
+                    ])),
+          if (playlist.isFavorite)
+            const Text('Songs I save here stay in this playlist.',
+                style: TextStyle(fontSize: 13, color: AppTheme.ink)),
+        ]),
+      ),
+    );
+  }
+}

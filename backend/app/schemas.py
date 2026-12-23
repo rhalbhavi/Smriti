@@ -39,3 +39,25 @@ class ReminderInterpretation(BaseModel):
     time_phrase: str | None = None
     needs_clarification: bool = False
     requires_confirmation: bool = True
+
+
+class MusicSearchRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=120)
+    limit: int = Field(default=12, ge=1, le=25)
+
+
+class MusicVideoRequest(BaseModel):
+    video_id: str = Field(pattern=r"^[A-Za-z0-9_-]{11}$")
+
+
+class MusicVideo(BaseModel):
+    video_id: str
+    title: str
+    artist: str
+    thumbnail_url: str
+    video_url: str
+
+
+class MusicSearchResponse(BaseModel):
+    items: list[MusicVideo]
+    cached: bool = False

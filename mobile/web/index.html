@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Smriti: a gentle companion for photos, stories, and everyday life.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -29,10 +29,50 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>smriti</title>
+  <title>Smriti</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    window.smritiYoutubeLoading = false;
+    window.smritiYoutubeInit = function () {
+      const createPlayers = function () {
+        if (!window.YT || !window.YT.Player) return;
+        document.querySelectorAll('iframe[data-smriti-youtube-channel]').forEach(function (iframe) {
+          if (iframe.dataset.smritiYtBound === 'true') return;
+          iframe.dataset.smritiYtBound = 'true';
+          const channel = iframe.dataset.smritiYoutubeChannel;
+          new YT.Player(iframe, {
+            playerVars: { playsinline: 1, origin: window.location.origin },
+            events: {
+              onStateChange: function (event) {
+              window.postMessage(JSON.stringify({
+                  source: 'smriti-youtube-player', channel: channel, state: event.data
+              }), window.location.origin);
+              },
+              onError: function (event) {
+              window.postMessage(JSON.stringify({
+                  source: 'smriti-youtube-player', channel: channel, error: event.data
+              }), window.location.origin);
+              }
+            }
+          });
+        });
+      };
+      if (window.YT && window.YT.Player) {
+        createPlayers();
+      } else if (!window.smritiYoutubeLoading) {
+        window.smritiYoutubeLoading = true;
+        window.onYouTubeIframeAPIReady = createPlayers;
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+    };
+    new MutationObserver(function () { window.smritiYoutubeInit(); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

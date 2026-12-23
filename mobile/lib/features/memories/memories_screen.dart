@@ -1,226 +1,238 @@
 import 'package:flutter/material.dart';
 
-class MemoryRecord {
-  const MemoryRecord(
-      {required this.id,
-      required this.title,
-      required this.story,
-      this.isFavorite = false});
-  final int id;
-  final String title;
-  final String story;
-  final bool isFavorite;
-  MemoryRecord copyWith({String? title, String? story, bool? isFavorite}) =>
-      MemoryRecord(
-        id: id,
-        title: title ?? this.title,
-        story: story ?? this.story,
-        isFavorite: isFavorite ?? this.isFavorite,
-      );
-}
+import '../../core/models/gentle_recall.dart';
+import '../../core/services/gentle_recall_service.dart';
+import '../../shared/widgets/gentle_recall_card.dart';
 
 class MemoriesScreen extends StatefulWidget {
-  const MemoriesScreen({super.key});
+  const MemoriesScreen({
+    super.key,
+    this.stories = const [],
+    this.onStorySaved,
+    this.onStoryUpdated,
+    this.onStoryDeleted,
+    this.recallService,
+    this.recallSuggestionsEnabled = true,
+    this.contributor,
+  });
+
+  final List<RecallStory> stories;
+  final ValueChanged<RecallStory>? onStorySaved;
+  final ValueChanged<RecallStory>? onStoryUpdated;
+  final ValueChanged<RecallStory>? onStoryDeleted;
+  final GentleRecallService? recallService;
+  final bool recallSuggestionsEnabled;
+  final String? contributor;
+
   @override
   State<MemoriesScreen> createState() => _MemoriesScreenState();
 }
 
 class _MemoriesScreenState extends State<MemoriesScreen> {
-  final List<MemoryRecord> _memories = [];
+  final List<RecallStory> _localStories = [];
+  late final GentleRecallService _recallService =
+      widget.recallService ?? GentleRecallService();
   String _query = '';
-  int _nextId = 0;
 
-  List<MemoryRecord> get _visible => _memories.where((memory) {
+  List<RecallStory> get _stories =>
+      widget.onStorySaved == null ? _localStories : widget.stories;
+
+  List<RecallStory> get _visible => _stories.where((story) {
         final value = _query.trim().toLowerCase();
         return value.isEmpty ||
-            memory.title.toLowerCase().contains(value) ||
-            memory.story.toLowerCase().contains(value);
+            story.title.toLowerCase().contains(value) ||
+            story.text.toLowerCase().contains(value);
       }).toList();
 
   @override
   Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         children: [
           Row(children: [
             Expanded(
-                child: Text('Memories',
-                    style: Theme.of(context).textTheme.headlineMedium)),
+              child: Text('Memories',
+                  style: Theme.of(context).textTheme.headlineMedium),
+            ),
             FilledButton.icon(
-                onPressed: () => _editMemory(),
-                icon: const Icon(Icons.add),
-                label: const Text('Add memory')),
+              onPressed: () => _editStory(),
+              icon: const Icon(Icons.add),
+              label: const Text('Add memory'),
+            ),
           ]),
           const SizedBox(height: 16),
           TextField(
             decoration: const InputDecoration(
-                labelText: 'Search saved memories',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder()),
+              labelText: 'Search saved memories',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
             onChanged: (value) => setState(() => _query = value),
           ),
           const SizedBox(height: 16),
-          if (_memories.isEmpty)
+          if (_stories.isEmpty)
             const Card(
-                child: Padding(
-                    padding: EdgeInsets.all(22),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.photo_library_outlined, size: 42),
-                          SizedBox(height: 12),
-                          Text('Your stories, photos, and moments',
-                              style: TextStyle(
-                                  fontSize: 21, fontWeight: FontWeight.w700)),
-                          SizedBox(height: 8),
-                          Text(
-                              'Nothing has been saved here yet. Add a story whenever you are ready.'),
-                        ])))
+              child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.photo_library_outlined, size: 42),
+                    SizedBox(height: 12),
+                    Text('Your stories, photos, and moments',
+                        style: TextStyle(
+                            fontSize: 23, fontWeight: FontWeight.w700)),
+                    SizedBox(height: 8),
+                    Text(
+                        'Nothing has been saved here yet. Add a story whenever you are ready.'),
+                  ],
+                ),
+              ),
+            )
           else if (_visible.isEmpty)
             const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No saved memories match that search.'))
-          else
-            ..._visible.map(_memoryCard),
+              padding: EdgeInsets.all(24),
+              child: Text('No saved memories match that search.'),
+            )
+          else ...[
+            if (widget.recallSuggestionsEnabled)
+              GentleRecallCard(
+                contextData: GentleRecallContext(
+                  type: RecallContextType.generalChat,
+                  subject: 'a saved story',
+                  savedStories: _visible,
+                  languageCode: Localizations.localeOf(context).languageCode,
+                ),
+                service: _recallService,
+                contributor: widget.contributor,
+                onStorySaved: widget.onStorySaved ?? _addLocalStory,
+              ),
+            ..._visible.map(_storyCard),
+          ],
           const SizedBox(height: 8),
           const Text(
-              'Saved on this device for this session. Cloud sync and photo attachments are not connected yet.'),
+              'Stories are saved for this app session on this device. Cloud sync is not connected.'),
         ],
       );
 
-  Widget _memoryCard(MemoryRecord memory) => Card(
+  Widget _storyCard(RecallStory story) => Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(
-                  child: Text(memory.title,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text(story.title,
                       style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w700))),
-              IconButton(
+                          fontSize: 22, fontWeight: FontWeight.w700)),
+                ),
+                IconButton(
                   tooltip:
-                      memory.isFavorite ? 'Remove favourite' : 'Mark favourite',
-                  onPressed: () =>
-                      _replace(memory.copyWith(isFavorite: !memory.isFavorite)),
-                  icon: Icon(memory.isFavorite
+                      story.isFavorite ? 'Remove favourite' : 'Mark favourite',
+                  onPressed: () => _updateStory(
+                    story.copyWith(isFavorite: !story.isFavorite),
+                  ),
+                  icon: Icon(story.isFavorite
                       ? Icons.favorite
-                      : Icons.favorite_border)),
-              PopupMenuButton<String>(
+                      : Icons.favorite_border),
+                ),
+                PopupMenuButton<String>(
                   onSelected: (value) {
-                    if (value == 'edit') _editMemory(memory);
-                    if (value == 'delete') _deleteMemory(memory);
+                    if (value == 'edit') _editStory(story);
+                    if (value == 'delete') _deleteStory(story);
                   },
                   itemBuilder: (_) => const [
-                        PopupMenuItem(value: 'edit', child: Text('Edit')),
-                        PopupMenuItem(value: 'delete', child: Text('Delete'))
-                      ]),
-            ]),
-            Text(memory.story, style: Theme.of(context).textTheme.bodyLarge),
-          ]),
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ]),
+              Text(story.text, style: Theme.of(context).textTheme.bodyLarge),
+              const SizedBox(height: 8),
+              Text(_sourceLabel(story),
+                  style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
         ),
       );
 
-  Future<void> _editMemory([MemoryRecord? existing]) async {
-    final result = await showDialog<({String title, String story})>(
-      context: context,
-      builder: (context) => _MemoryEditorDialog(memory: existing),
+  String _sourceLabel(RecallStory story) => switch (story.source) {
+        RecallStorySource.user => story.contributor == null
+            ? 'Shared by me'
+            : 'Shared by ${story.contributor}',
+        RecallStorySource.family =>
+          'Family contribution${story.contributor == null ? '' : ' by ${story.contributor}'}',
+        RecallStorySource.aiSummary => 'AI summary of saved stories',
+      };
+
+  Future<void> _editStory([RecallStory? existing]) async {
+    final contextData = GentleRecallContext(
+      type: existing?.contextType ?? RecallContextType.story,
+      subject: existing?.title ?? 'this memory',
+      contentId: existing?.contentId,
     );
-    if (result != null &&
-        result.title.trim().isNotEmpty &&
-        result.story.trim().isNotEmpty) {
-      setState(() {
-        if (existing == null) {
-          _memories.insert(
-              0,
-              MemoryRecord(
-                  id: _nextId++,
-                  title: result.title.trim(),
-                  story: result.story.trim()));
-        } else {
-          final index = _memories.indexWhere((item) => item.id == existing.id);
-          if (index >= 0) {
-            _memories[index] = existing.copyWith(
-                title: result.title.trim(), story: result.story.trim());
-          }
-        }
-      });
+    final edited = await showGentleRecallStoryEditor(
+      context,
+      contextData: contextData,
+      contributor: widget.contributor,
+      initialTitle: existing?.title,
+      initialText: existing?.text,
+    );
+    if (edited == null || !mounted) return;
+    if (existing == null) {
+      final story = RecallStory(
+        id: edited.id,
+        title: edited.title,
+        text: edited.text,
+        contextType: RecallContextType.story,
+        contributor: edited.contributor,
+        createdAt: edited.createdAt,
+      );
+      if (widget.onStorySaved != null) {
+        widget.onStorySaved!(story);
+      } else {
+        _addLocalStory(story);
+      }
+    } else {
+      _updateStory(existing.copyWith(title: edited.title, text: edited.text));
     }
   }
 
-  void _replace(MemoryRecord next) => setState(() {
-        final index = _memories.indexWhere((item) => item.id == next.id);
-        if (index >= 0) _memories[index] = next;
-      });
+  void _addLocalStory(RecallStory story) =>
+      setState(() => _localStories.insert(0, story));
 
-  Future<void> _deleteMemory(MemoryRecord memory) async {
+  void _updateStory(RecallStory story) {
+    if (widget.onStoryUpdated != null) {
+      widget.onStoryUpdated!(story);
+      return;
+    }
+    setState(() {
+      final index = _localStories.indexWhere((item) => item.id == story.id);
+      if (index >= 0) _localStories[index] = story;
+    });
+  }
+
+  Future<void> _deleteStory(RecallStory story) async {
     final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-              title: const Text('Delete this memory?'),
-              content: const Text('This removes the memory from this session.'),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Keep')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Delete'))
-              ],
-            ));
-    if (confirmed == true) {
-      setState(() => _memories.removeWhere((item) => item.id == memory.id));
-    }
-  }
-}
-
-class _MemoryEditorDialog extends StatefulWidget {
-  const _MemoryEditorDialog({this.memory});
-  final MemoryRecord? memory;
-
-  @override
-  State<_MemoryEditorDialog> createState() => _MemoryEditorDialogState();
-}
-
-class _MemoryEditorDialogState extends State<_MemoryEditorDialog> {
-  late final TextEditingController _title =
-      TextEditingController(text: widget.memory?.title ?? '');
-  late final TextEditingController _story =
-      TextEditingController(text: widget.memory?.story ?? '');
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _story.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: Text(widget.memory == null ? 'Add a memory' : 'Edit memory'),
-        content: SizedBox(
-            width: 440,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                  controller: _title,
-                  autofocus: true,
-                  maxLength: 100,
-                  decoration: const InputDecoration(labelText: 'Title')),
-              TextField(
-                  controller: _story,
-                  minLines: 3,
-                  maxLines: 7,
-                  maxLength: 3000,
-                  decoration:
-                      const InputDecoration(labelText: 'Story or note')),
-            ])),
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this memory?'),
+        content: const Text('This removes the story from this app session.'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep')),
           FilledButton(
-              onPressed: () => Navigator.pop(
-                  context, (title: _title.text, story: _story.text)),
-              child: const Text('Save')),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete')),
         ],
-      );
+      ),
+    );
+    if (confirmed != true) return;
+    if (widget.onStoryDeleted != null) {
+      widget.onStoryDeleted!(story);
+    } else {
+      setState(() => _localStories.removeWhere((item) => item.id == story.id));
+    }
+  }
 }

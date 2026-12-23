@@ -10,13 +10,14 @@ void main() {
     await tester.tap(find.text('Add memory'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.widgetWithText(TextField, 'Title'), 'Mysore trip');
-    await tester.enterText(find.widgetWithText(TextField, 'Story or note'),
+        find.widgetWithText(TextField, 'Story title'), 'Mysore trip');
+    await tester.enterText(find.widgetWithText(TextField, 'My story'),
         'We visited the palace together.');
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Save story'));
     await tester.pumpAndSettle();
     expect(find.text('Mysore trip'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'palace');
+    await tester.enterText(
+        find.widgetWithText(TextField, 'Search saved memories'), 'palace');
     await tester.pumpAndSettle();
     expect(find.text('Mysore trip'), findsOneWidget);
   });

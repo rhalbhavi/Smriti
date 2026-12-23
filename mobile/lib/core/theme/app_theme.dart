@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 abstract final class AppTheme {
   static const ink = Color(0xFF2B2623);
-  static const onboardingBlue = Color(0xFFD1E2FF);
+  static const screenTint = Color(0xFFE2EDFF);
+  static const onboardingBlue = screenTint;
   static const bottomBarGold = Color(0xFFFFDC78);
   static const goldHover = Color(0xFFF3C84B);
   static const goldSoft = Color(0xFFFFF4D2);
@@ -12,8 +13,9 @@ abstract final class AppTheme {
   static const green = Color(0xFFE2F0E7);
   static const canvas = Colors.white;
   static const double standardIconSize = 26;
-  static const double navBarFontSize = 14;
-  static const double buttonFontSize = 18;
+  static const double navBarFontSize = 16;
+  static const double buttonFontSize = 20;
+  static const double contentMaxWidth = 1480;
 
   static const _buttonTextStyle = TextStyle(
     fontSize: buttonFontSize,
@@ -22,7 +24,7 @@ abstract final class AppTheme {
 
   static ThemeData get light => ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: canvas,
+        scaffoldBackgroundColor: screenTint,
         hoverColor: bottomBarGold.withValues(alpha: 0.25),
         highlightColor: bottomBarGold.withValues(alpha: 0.35),
         splashColor: bottomBarGold.withValues(alpha: 0.30),
@@ -39,7 +41,7 @@ abstract final class AppTheme {
         ),
         iconTheme: const IconThemeData(color: ink, size: standardIconSize),
         appBarTheme: const AppBarTheme(
-          backgroundColor: canvas,
+          backgroundColor: screenTint,
           foregroundColor: ink,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
@@ -47,19 +49,42 @@ abstract final class AppTheme {
         ),
         textTheme: const TextTheme(
           headlineMedium: TextStyle(
-            fontSize: 30,
+            fontSize: 32,
             height: 1.2,
             fontWeight: FontWeight.w700,
             color: ink,
           ),
           titleLarge: TextStyle(
-            fontSize: 22,
+            fontSize: 24,
             height: 1.25,
             fontWeight: FontWeight.w700,
             color: ink,
           ),
-          bodyLarge: TextStyle(fontSize: 18, height: 1.45, color: ink),
-          bodyMedium: TextStyle(fontSize: 16, height: 1.45, color: ink),
+          titleMedium: TextStyle(
+            fontSize: 18,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+            color: ink,
+          ),
+          titleSmall: TextStyle(
+            fontSize: 16,
+            height: 1.35,
+            fontWeight: FontWeight.w600,
+            color: ink,
+          ),
+          bodyLarge: TextStyle(fontSize: 20, height: 1.45, color: ink),
+          bodyMedium: TextStyle(fontSize: 18, height: 1.45, color: ink),
+          bodySmall: TextStyle(fontSize: 14, height: 1.4, color: ink),
+          labelLarge: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: ink,
+          ),
+          labelMedium: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: ink,
+          ),
         ),
         cardTheme: CardThemeData(
           elevation: 0,
@@ -73,12 +98,23 @@ abstract final class AppTheme {
         listTileTheme: const ListTileThemeData(
           iconColor: ink,
           textColor: ink,
+          titleTextStyle: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w500,
+            color: ink,
+          ),
+          subtitleTextStyle: TextStyle(
+            fontSize: 16,
+            color: Color(0xFF5A544E),
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
           prefixIconColor: ink,
           suffixIconColor: ink,
+          hintStyle: const TextStyle(fontSize: 18, color: Color(0xFF7A736D)),
+          labelStyle: const TextStyle(fontSize: 18, color: ink),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: cardBorder),
@@ -168,12 +204,20 @@ abstract final class AppTheme {
         tabBarTheme: TabBarThemeData(
           labelColor: ink,
           unselectedLabelColor: ink.withValues(alpha: 0.65),
+          labelStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+          ),
           indicatorColor: goldHover,
           overlayColor:
               WidgetStatePropertyAll(bottomBarGold.withValues(alpha: 0.25)),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          height: 72,
+          height: 76,
           backgroundColor: bottomBarGold,
           surfaceTintColor: Colors.transparent,
           indicatorColor: Colors.white,

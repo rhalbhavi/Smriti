@@ -1,28 +1,55 @@
 import 'package:flutter/material.dart';
 
-class _Contact {
-  const _Contact(
-      {required this.name,
-      required this.relationship,
-      this.phone = '',
-      this.birthday});
-  final String name;
-  final String relationship;
-  final String phone;
-  final DateTime? birthday;
-}
+import '../../core/models/gentle_recall.dart';
+import '../../core/models/everyday_records.dart';
+import '../../core/services/gentle_recall_service.dart';
+import '../../shared/widgets/gentle_recall_card.dart';
 
 class MyContactsScreen extends StatefulWidget {
-  const MyContactsScreen({super.key});
+  const MyContactsScreen({
+    super.key,
+    this.contacts,
+    this.onContactsChanged,
+    this.recallService,
+    this.recallStories = const [],
+    this.recallSuggestionsEnabled = true,
+    this.onRecallStorySaved,
+    this.onOpenChatWithContext,
+    this.contributor,
+  });
+
+  final List<ContactRecord>? contacts;
+  final ValueChanged<List<ContactRecord>>? onContactsChanged;
+  final GentleRecallService? recallService;
+  final List<RecallStory> recallStories;
+  final bool recallSuggestionsEnabled;
+  final ValueChanged<RecallStory>? onRecallStorySaved;
+  final ValueChanged<GentleRecallContext>? onOpenChatWithContext;
+  final String? contributor;
+
   @override
   State<MyContactsScreen> createState() => _MyContactsScreenState();
 }
 
 class _MyContactsScreenState extends State<MyContactsScreen>
     with SingleTickerProviderStateMixin {
-  final List<_Contact> _contacts = [];
+  late final GentleRecallService _recallService =
+      widget.recallService ?? GentleRecallService();
+  final List<ContactRecord> _localContacts = [];
   String _search = '';
   late final TabController _tabs = TabController(length: 2, vsync: this);
+
+  List<ContactRecord> get _contacts => widget.contacts ?? _localContacts;
+
+  void _mutateContacts(void Function(List<ContactRecord> list) edit) {
+    if (widget.contacts != null && widget.onContactsChanged != null) {
+      final copy = [...widget.contacts!];
+      edit(copy);
+      widget.onContactsChanged!(copy);
+    } else {
+      setState(() => edit(_localContacts));
+    }
+  }
 
   @override
   void initState() {
@@ -53,16 +80,11 @@ class _MyContactsScreenState extends State<MyContactsScreen>
           (a, b) => _daysUntil(a.birthday!).compareTo(_daysUntil(b.birthday!)));
     return Column(children: [
       Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
           child: Row(children: [
             Expanded(
                 child: Text('My Contacts',
                     style: Theme.of(context).textTheme.headlineMedium)),
-            if (_tabs.index == 0)
-              FilledButton.icon(
-                  onPressed: _edit,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Add contact')),
           ])),
       TabBar(
           controller: _tabs,
@@ -75,82 +97,95 @@ class _MyContactsScreenState extends State<MyContactsScreen>
     ]);
   }
 
-  Widget _contactsList(List<_Contact> visible) =>
-      ListView(padding: const EdgeInsets.all(20), children: [
-        TextField(
-            decoration: const InputDecoration(
-                labelText: 'Search contacts',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder()),
-            onChanged: (value) => setState(() => _search = value)),
-        const SizedBox(height: 16),
-        if (_contacts.isEmpty)
-          const Card(
-              child: Padding(
-                  padding: EdgeInsets.all(22),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.people_outline, size: 42),
-                        SizedBox(height: 12),
-                        Text('People who matter to you',
-                            style: TextStyle(
-                                fontSize: 21, fontWeight: FontWeight.w700)),
-                        SizedBox(height: 8),
-                        Text(
-                            'Add people you trust. Smriti will only use contact details you choose to provide.')
-                      ])))
-        else if (visible.isEmpty)
-          const Padding(
-              padding: EdgeInsets.all(24),
-              child: Text('No contacts match that search.'))
-        else
-          ...visible.map((contact) => Card(
-              child: ListTile(
-                  leading:
-                      const CircleAvatar(child: Icon(Icons.person_outline)),
-                  title: Text(contact.name),
-                  subtitle: Text(contact.phone.isEmpty
-                      ? _subtitle(contact)
-                      : '${contact.relationship} · ${contact.phone}'),
-                  trailing: PopupMenuButton<String>(
-                      onSelected: (action) {
-                        if (action == 'edit') _edit(contact);
-                        if (action == 'delete') _delete(contact);
-                      },
-                      itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('Edit')),
-                            PopupMenuItem(
-                                value: 'delete', child: Text('Delete'))
-                          ])))),
-        const SizedBox(height: 8),
-        const Text(
-            'Contacts are kept for this session until secure account storage is connected.'),
-      ]);
+  Widget _contactsList(List<ContactRecord> visible) => ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          children: [
+            TextField(
+                decoration: const InputDecoration(
+                    labelText: 'Search contacts',
+                    prefixIcon: Icon(Icons.search),
+                    border: OutlineInputBorder()),
+                onChanged: (value) => setState(() => _search = value)),
+            const SizedBox(height: 16),
+            if (_contacts.isEmpty)
+              const Card(
+                  child: Padding(
+                      padding: EdgeInsets.all(22),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.people_outline, size: 42),
+                            SizedBox(height: 12),
+                            Text('People who matter to you',
+                                style: TextStyle(
+                                    fontSize: 23, fontWeight: FontWeight.w700)),
+                            SizedBox(height: 8),
+                            Text('Your saved contacts will appear here.')
+                          ])))
+            else if (visible.isEmpty)
+              const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No contacts match that search.'))
+            else
+              ...visible.map((contact) => Card(
+                  child: ListTile(
+                      leading:
+                          const CircleAvatar(child: Icon(Icons.person_outline)),
+                      title: Text(contact.name),
+                      subtitle: Text(contact.phone.isEmpty
+                          ? _subtitle(contact)
+                          : '${_relationLabel(contact)}${_relationLabel(contact).isEmpty ? '' : ' · '}${contact.phone}'),
+                      onTap: () => _showContactProfile(contact),
+                      trailing: PopupMenuButton<String>(
+                          onSelected: (action) {
+                            if (action == 'edit') _edit(contact);
+                            if (action == 'delete') _delete(contact);
+                          },
+                          itemBuilder: (_) => const [
+                                PopupMenuItem(
+                                    value: 'edit', child: Text('Edit')),
+                                PopupMenuItem(
+                                    value: 'delete', child: Text('Delete'))
+                              ])))),
+            const SizedBox(height: 8),
+            const Text(
+                'Contacts are kept for this session until secure account storage is connected.'),
+          ]);
 
-  Widget _birthdayList(List<_Contact> birthdays) => birthdays.isEmpty
+  Widget _birthdayList(List<ContactRecord> birthdays) => birthdays.isEmpty
       ? const Center(
           child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text(
-                  'No birthdays saved yet. Add a birthday to a contact to see it here.',
+              child: Text('Birthdays saved in your contacts will appear here.',
                   textAlign: TextAlign.center)))
-      : ListView(padding: const EdgeInsets.all(20), children: [
-          for (final person in birthdays)
-            Card(
-                child: ListTile(
-                    leading: const Icon(Icons.cake_outlined),
-                    title: Text(person.name),
-                    subtitle: Text(
-                        '${_birthdayLabel(person.birthday!)} · ${person.relationship}'),
-                    trailing: Text(_daysUntil(person.birthday!) == 0
-                        ? 'Today'
-                        : 'In ${_daysUntil(person.birthday!)} days')))
-        ]);
+      : ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+          children: [
+              for (final person in birthdays)
+                Card(
+                    child: ListTile(
+                        leading: const Icon(Icons.cake_outlined),
+                        title: Text(person.name),
+                        subtitle: Text(
+                            '${_birthdayLabel(person.birthday!)}${_relationLabel(person).isEmpty ? '' : ' · ${_relationLabel(person)}'}'),
+                        trailing: Text(_daysUntil(person.birthday!) == 0
+                            ? 'Today'
+                            : 'In ${_daysUntil(person.birthday!)} days')))
+            ]);
 
-  String _subtitle(_Contact contact) => contact.birthday == null
-      ? contact.relationship
-      : '${contact.relationship} · Birthday ${_birthdayLabel(contact.birthday!)}';
+  String _relationLabel(ContactRecord contact) {
+    final rel = contact.relationship.trim();
+    if (rel.isEmpty || !contact.relationshipConfirmed) return '';
+    return rel;
+  }
+
+  String _subtitle(ContactRecord contact) {
+    final rel = _relationLabel(contact);
+    if (contact.birthday == null) return rel;
+    return rel.isEmpty
+        ? 'Birthday ${_birthdayLabel(contact.birthday!)}'
+        : '$rel · Birthday ${_birthdayLabel(contact.birthday!)}';
+  }
 
   int _daysUntil(DateTime date) {
     final now = DateTime.now();
@@ -163,29 +198,108 @@ class _MyContactsScreenState extends State<MyContactsScreen>
 
   String _birthdayLabel(DateTime date) => '${date.day}/${date.month}';
 
-  Future<void> _edit([_Contact? existing]) async {
+  Future<void> _showContactProfile(ContactRecord contact) async {
+    final sharedStories = widget.recallStories
+        .where((story) =>
+            story.contextType == RecallContextType.contact &&
+            story.contentId == contact.name)
+        .toList();
+    final details = <String, String>{'Name': contact.name};
+    if (contact.relationshipConfirmed &&
+        contact.relationship.trim().isNotEmpty) {
+      details['Relationship'] = contact.relationship.trim();
+    }
+    if (contact.birthday != null) {
+      details['Birthday'] = _birthdayLabel(contact.birthday!);
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(contact.name),
+        content: SizedBox(
+          width: 520,
+          height: MediaQuery.sizeOf(context).height * 0.65,
+          child: ListView(
+            children: [
+              if (contact.phone.trim().isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.phone_outlined),
+                  title: const Text('Phone'),
+                  subtitle: Text(contact.phone),
+                ),
+              Text('Shared Memories',
+                  style: Theme.of(context).textTheme.titleMedium),
+              if (sharedStories.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                      'Stories shared about this person will appear here.'),
+                )
+              else
+                for (final story in sharedStories)
+                  Card(
+                    child: ListTile(
+                      title: Text(story.title),
+                      subtitle: Text(story.text),
+                    ),
+                  ),
+              if (widget.recallSuggestionsEnabled)
+                GentleRecallCard(
+                  contextData: GentleRecallContext(
+                    type: RecallContextType.contact,
+                    subject: contact.name,
+                    contentId: contact.name,
+                    confirmedDetails: details,
+                    savedStories: sharedStories,
+                    languageCode: Localizations.localeOf(context).languageCode,
+                  ),
+                  service: _recallService,
+                  contributor: widget.contributor,
+                  onStorySaved: widget.onRecallStorySaved,
+                  onOpenChat: widget.onOpenChatWithContext,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _edit(ContactRecord existing) async {
     final result = await showDialog<
-            ({String name, String relation, String phone, DateTime? birthday})>(
+            ({
+              String name,
+              String relation,
+              bool confirmed,
+              String phone,
+              DateTime? birthday
+            })>(
         context: context,
         builder: (context) => _ContactDialog(contact: existing));
     if (result != null && result.name.trim().isNotEmpty && mounted) {
-      setState(() {
-        final contact = _Contact(
-            name: result.name.trim(),
-            relationship: result.relation.trim(),
-            phone: result.phone.trim(),
-            birthday: result.birthday);
-        if (existing == null) {
-          _contacts.add(contact);
-        } else {
-          final index = _contacts.indexOf(existing);
-          _contacts[index] = contact;
-        }
+      _mutateContacts((list) {
+        final rel = result.relation.trim();
+        final contact = ContactRecord(
+          name: result.name.trim(),
+          relationship: rel,
+          relationshipConfirmed: rel.isNotEmpty && result.confirmed,
+          phone: result.phone.trim(),
+          birthday: result.birthday,
+        );
+        final index = list.indexOf(existing);
+        if (index >= 0) list[index] = contact;
       });
     }
   }
 
-  Future<void> _delete(_Contact contact) async {
+  Future<void> _delete(ContactRecord contact) async {
     final yes = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -199,13 +313,13 @@ class _MyContactsScreenState extends State<MyContactsScreen>
                       onPressed: () => Navigator.pop(context, true),
                       child: const Text('Delete'))
                 ]));
-    if (yes == true) setState(() => _contacts.remove(contact));
+    if (yes == true) _mutateContacts((list) => list.remove(contact));
   }
 }
 
 class _ContactDialog extends StatefulWidget {
-  const _ContactDialog({this.contact});
-  final _Contact? contact;
+  const _ContactDialog({required this.contact});
+  final ContactRecord contact;
 
   @override
   State<_ContactDialog> createState() => _ContactDialogState();
@@ -215,15 +329,17 @@ class _ContactDialogState extends State<_ContactDialog> {
   late final TextEditingController name;
   late final TextEditingController relation;
   late final TextEditingController phone;
+  bool confirmed = true;
   DateTime? birthday;
 
   @override
   void initState() {
     super.initState();
-    name = TextEditingController(text: widget.contact?.name ?? '');
-    relation = TextEditingController(text: widget.contact?.relationship ?? '');
-    phone = TextEditingController(text: widget.contact?.phone ?? '');
-    birthday = widget.contact?.birthday;
+    name = TextEditingController(text: widget.contact.name);
+    relation = TextEditingController(text: widget.contact.relationship);
+    phone = TextEditingController(text: widget.contact.phone);
+    confirmed = widget.contact.relationshipConfirmed;
+    birthday = widget.contact.birthday;
   }
 
   @override
@@ -239,37 +355,50 @@ class _ContactDialogState extends State<_ContactDialog> {
           title: const Text('Contact details'),
           content: SizedBox(
               width: 420,
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(
-                    controller: name,
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Name')),
-                TextField(
-                    controller: relation,
-                    decoration: const InputDecoration(
-                        labelText: 'Relationship (optional)')),
-                TextField(
-                    controller: phone,
-                    keyboardType: TextInputType.phone,
-                    decoration:
-                        const InputDecoration(labelText: 'Phone (optional)')),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.cake_outlined),
-                  title: Text(birthday == null
-                      ? 'Add birthday (optional)'
-                      : 'Birthday: ${birthday!.day}/${birthday!.month}'),
-                  onTap: () async {
-                    final picked = await showDatePicker(
-                        context: context,
-                        initialDate: birthday ?? DateTime(2000, 1, 1),
-                        firstDate: DateTime(1900),
-                        lastDate: DateTime(2100),
-                        helpText: 'Choose birthday');
-                    if (picked != null) setState(() => birthday = picked);
-                  },
-                )
-              ])),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  TextField(
+                      controller: name,
+                      autofocus: true,
+                      decoration: const InputDecoration(labelText: 'Name')),
+                  const SizedBox(height: 8),
+                  TextField(
+                      controller: relation,
+                      onChanged: (_) => setState(() {}),
+                      decoration: const InputDecoration(
+                          labelText: 'Relationship (optional)')),
+                  if (relation.text.trim().isNotEmpty)
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: confirmed,
+                      onChanged: (value) =>
+                          setState(() => confirmed = value ?? false),
+                      title: const Text('Confirm relationship'),
+                    ),
+                  const SizedBox(height: 8),
+                  TextField(
+                      controller: phone,
+                      keyboardType: TextInputType.phone,
+                      decoration:
+                          const InputDecoration(labelText: 'Phone (optional)')),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.cake_outlined),
+                    title: Text(birthday == null
+                        ? 'Add birthday (optional)'
+                        : 'Birthday: ${birthday!.day}/${birthday!.month}'),
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                          context: context,
+                          initialDate: birthday ?? DateTime(2000, 1, 1),
+                          firstDate: DateTime(1900),
+                          lastDate: DateTime(2100),
+                          helpText: 'Choose birthday');
+                      if (picked != null) setState(() => birthday = picked);
+                    },
+                  )
+                ]),
+              )),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -278,6 +407,7 @@ class _ContactDialogState extends State<_ContactDialog> {
                 onPressed: () => Navigator.pop(context, (
                       name: name.text,
                       relation: relation.text,
+                      confirmed: confirmed,
                       phone: phone.text,
                       birthday: birthday
                     )),

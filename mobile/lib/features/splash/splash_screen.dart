@@ -55,8 +55,8 @@ class _SplashScreenState extends State<SplashScreen>
                 children: [
                   Image.asset(
                     'assets/images/smriti_logo.png',
-                    width: 140,
-                    height: 140,
+                    width: 145,
+                    height: 145,
                     fit: BoxFit.contain,
                   ),
                   const SizedBox(height: 20),
@@ -64,18 +64,19 @@ class _SplashScreenState extends State<SplashScreen>
                     'Smriti',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 36,
+                      fontSize: 38,
                       fontWeight: FontWeight.w700,
                       color: AppTheme.ink,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 9),
                   const Text(
                     'Connect, Cherish, Live',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.w500,
+                      fontStyle: FontStyle.italic,
                       color: AppTheme.ink,
                     ),
                   ),

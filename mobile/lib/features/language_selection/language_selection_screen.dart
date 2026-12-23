@@ -9,10 +9,12 @@ class LanguageSelectionScreen extends StatefulWidget {
     required this.locale,
     required this.onLocaleChanged,
     required this.onContinue,
+    required this.onBack,
   });
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onContinue;
+  final VoidCallback onBack;
 
   @override
   State<LanguageSelectionScreen> createState() =>
@@ -72,124 +74,136 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
     return Scaffold(
       backgroundColor: AppTheme.onboardingBlue,
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Image.asset(
-                      'assets/images/smriti_logo.png',
-                      width: 112,
-                      height: 112,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Cherish. Connect. Live.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Choose your language',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Search language',
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        size: AppTheme.standardIconSize,
-                      ),
-                      suffixIcon: _query.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Clear search',
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _query = '');
-                              },
-                              icon: const Icon(
-                                Icons.close,
-                                size: AppTheme.standardIconSize,
-                              ),
-                            ),
-                    ),
-                    onChanged: (value) => setState(() => _query = value),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No languages match "$_query".',
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                          )
-                        : RadioGroup<String>(
-                            groupValue: selectedCode,
-                            onChanged: (value) {
-                              if (value != null) {
-                                setState(() => _hasSelected = true);
-                                widget.onLocaleChanged(Locale(value));
-                              }
-                            },
-                            child: ListView.builder(
-                              itemCount: filtered.length,
-                              itemBuilder: (context, index) {
-                                final item = filtered[index];
-                                final selected = _hasSelected &&
-                                    item.locale.languageCode ==
-                                        widget.locale.languageCode;
-                                return Card(
-                                  color: selected
-                                      ? AppTheme.goldSoft
-                                      : Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(24),
-                                    side: BorderSide(
-                                      color: selected
-                                          ? AppTheme.bottomBarGold
-                                          : AppTheme.cardBorder,
-                                      width: selected ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: RadioListTile<String>(
-                                    value: item.locale.languageCode,
-                                    activeColor: AppTheme.ink,
-                                    title: Text(
-                                      item.nativeName,
-                                      style: const TextStyle(fontSize: 18),
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _hasSelected ? widget.onContinue : null,
-                    child: const Text(
-                      'Continue',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+        child: Stack(
+          children: [
+            Positioned(
+              top: 20,
+              left: 16,
+              child: FilledButton(
+                onPressed: widget.onBack,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppTheme.bottomBarGold,
+                  foregroundColor: AppTheme.ink,
+                  minimumSize: const Size(56, 56),
+                ),
+                child: const Icon(Icons.arrow_back, semanticLabel: 'Back'),
               ),
             ),
-          ),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      Center(
+                        child: Image.asset(
+                          'assets/images/smriti_logo.png',
+                          width: 112,
+                          height: 112,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Choose your language',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search language',
+                          prefixIcon: const Icon(
+                            Icons.search,
+                            size: AppTheme.standardIconSize,
+                          ),
+                          suffixIcon: _query.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _query = '');
+                                  },
+                                  icon: const Icon(
+                                    Icons.close,
+                                    size: AppTheme.standardIconSize,
+                                  ),
+                                ),
+                        ),
+                        onChanged: (value) => setState(() => _query = value),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? Center(
+                                child: Text(
+                                  'No languages match "$_query".',
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              )
+                            : RadioGroup<String>(
+                                groupValue: selectedCode,
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() => _hasSelected = true);
+                                    widget.onLocaleChanged(Locale(value));
+                                  }
+                                },
+                                child: ListView.builder(
+                                  itemCount: filtered.length,
+                                  itemBuilder: (context, index) {
+                                    final item = filtered[index];
+                                    final selected = _hasSelected &&
+                                        item.locale.languageCode ==
+                                            widget.locale.languageCode;
+                                    return Card(
+                                      color: selected
+                                          ? AppTheme.goldSoft
+                                          : Colors.white,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(24),
+                                        side: BorderSide(
+                                          color: selected
+                                              ? AppTheme.bottomBarGold
+                                              : AppTheme.cardBorder,
+                                          width: selected ? 2 : 1,
+                                        ),
+                                      ),
+                                      child: RadioListTile<String>(
+                                        value: item.locale.languageCode,
+                                        activeColor: AppTheme.ink,
+                                        title: Text(
+                                          item.nativeName,
+                                          style: const TextStyle(fontSize: 20),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _hasSelected ? widget.onContinue : null,
+                        child: const Text(
+                          'Continue',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

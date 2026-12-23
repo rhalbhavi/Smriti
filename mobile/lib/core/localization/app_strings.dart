@@ -209,7 +209,7 @@ class AppStrings {
       'Rappels'
     ],
     'photos': [
-      'Photo Album',
+      'Photos',
       'फ़ोटो',
       'ಫೋಟೋಗಳು',
       'ఫోటోలు',
