@@ -26,6 +26,45 @@ class UserProfile {
   final bool setupCompleted;
   final DateTime? updatedAt;
 
+  UserProfile copyWith({
+    String? displayName,
+    String? avatarPath,
+    DateTime? birthday,
+    bool clearBirthday = false,
+    String? preferredLanguage,
+    String? timeZone,
+    Map<String, Object?>? voicePreferences,
+    Map<String, Object?>? accessibilityPreferences,
+    bool? setupCompleted,
+    DateTime? updatedAt,
+  }) =>
+      UserProfile(
+        id: id,
+        displayName: displayName ?? this.displayName,
+        avatarPath: avatarPath ?? this.avatarPath,
+        birthday: clearBirthday ? null : birthday ?? this.birthday,
+        preferredLanguage: preferredLanguage ?? this.preferredLanguage,
+        timeZone: timeZone ?? this.timeZone,
+        voicePreferences: voicePreferences ?? this.voicePreferences,
+        accessibilityPreferences:
+            accessibilityPreferences ?? this.accessibilityPreferences,
+        setupCompleted: setupCompleted ?? this.setupCompleted,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'display_name': displayName,
+        'avatar_path': avatarPath,
+        'birthday': birthday?.toIso8601String(),
+        'preferred_language': preferredLanguage,
+        'time_zone': timeZone,
+        'voice_preferences': voicePreferences,
+        'accessibility_preferences': accessibilityPreferences,
+        'setup_completed': setupCompleted,
+        'updated_at': updatedAt?.toIso8601String(),
+      };
+
   factory UserProfile.fromJson(Map<String, Object?> json) => UserProfile(
         id: json['id'] as String? ?? '',
         displayName: json['display_name'] as String? ?? '',

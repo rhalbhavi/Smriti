@@ -15,6 +15,7 @@ from app.services.memory_retrieval import retrieve_memory
 from app.services.reminders import interpret_reminder
 from app.services.youtube_music import (MusicApiError, authenticate_user,
                                         check_user_limit, get_music_video,
+                                        delete_user_account,
                                         refresh_stale_favorite_snapshots,
                                         search_music)
 
@@ -48,7 +49,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
 )
 
@@ -139,3 +140,20 @@ async def music_video(
         raise HTTPException(status_code=429, detail=str(exc)) from exc
     except MusicApiError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.delete("/v1/account")
+async def delete_account(
+    authorization: str | None = Header(default=None),
+) -> dict[str, str]:
+    user_id = await _music_user(authorization)
+    try:
+        await delete_user_account(user_id)
+        return {"status": "deleted"}
+    except MusicApiError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Account data could not be deleted yet. No account deletion was confirmed.",
+        ) from exc

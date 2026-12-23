@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/localization/app_strings.dart';
@@ -8,14 +11,18 @@ import '../../core/models/everyday_records.dart';
 import '../../core/models/gentle_recall.dart';
 import '../../core/models/music_intent.dart';
 import '../../core/services/gentle_recall_service.dart';
+import '../../core/services/account_data_repository.dart';
 import '../../core/services/incoming_share_service.dart';
 import '../../core/services/music_intent_parser.dart';
 import '../../core/services/reminder_notification_service.dart';
 import '../../core/services/reminder_repository.dart';
+import '../../core/data/supabase_runtime.dart';
 import '../../core/theme/app_theme.dart';
 import '../../features/auth/account_screen.dart';
+import '../../features/calendar/calendar_screen.dart';
 import '../../features/contacts/my_contacts_screen.dart';
 import '../../features/home/home_screen.dart';
+import '../../features/family/family_circle_screen.dart';
 import '../../features/music/music_screen.dart';
 import '../../features/photos/photos_screen.dart';
 import '../../features/reminders/reminders_screen.dart';
@@ -32,6 +39,7 @@ class AppShell extends StatefulWidget {
     this.onUserNameChanged,
     this.dob,
     this.onDobChanged,
+    this.onAccountSignIn,
   });
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
@@ -39,6 +47,7 @@ class AppShell extends StatefulWidget {
   final ValueChanged<String>? onUserNameChanged;
   final PartialDateOfBirth? dob;
   final ValueChanged<PartialDateOfBirth?>? onDobChanged;
+  final VoidCallback? onAccountSignIn;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -62,11 +71,25 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   List<ReminderRecord> _reminders = [];
   List<MedicationRecord> _medications = [];
   final GentleRecallService _gentleRecallService = GentleRecallService();
+  final AccountDataRepository _accountDataRepository = AccountDataRepository();
+  bool _accountDataLoading = true;
+  Future<void> _accountDataQueue = Future<void>.value();
+  RealtimeChannel? _accountRealtimeChannel;
+  RealtimeChannel? _reminderRealtimeChannel;
+  RealtimeChannel? _musicRealtimeChannel;
+  RealtimeChannel? _calendarRealtimeChannel;
+  RealtimeChannel? _photoRealtimeChannel;
+  RealtimeChannel? _familyRealtimeChannel;
+  int _musicSyncRevision = 0;
+  int _calendarSyncRevision = 0;
+  int _photoSyncRevision = 0;
+  int _familySyncRevision = 0;
   final ReminderRepository _reminderRepository = ReminderRepository();
   final ReminderNotificationService _reminderNotifications =
       ReminderNotificationService();
   static const _uuid = Uuid();
   final List<RecallStory> _recallStories = [];
+  final List<RecallStoryConflict> _storyConflicts = [];
   bool _recallSuggestionsEnabled = true;
   GentleRecallContext? _currentRecallContext;
   bool _locationPromptHandled = false;
@@ -79,11 +102,204 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     _reminderNotifications.setActionHandler(_handleReminderNotificationAction);
     _incomingShareService.initialize(_handleIncomingShare);
     _loadReminderData();
+    _loadAccountData();
+    _subscribeToAccountChanges();
+  }
+
+  void _subscribeToAccountChanges() {
+    final client = SupabaseRuntime.client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    PostgresChangeFilter ownerFilter() => PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'owner_id',
+          value: user.id,
+        );
+    _accountRealtimeChannel = client
+        .channel('smriti-account-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'user_app_snapshots',
+          filter: ownerFilter(),
+          callback: (_) => _loadAccountData(),
+        )
+        .subscribe();
+    _reminderRealtimeChannel = client
+        .channel('smriti-reminders-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'reminders',
+          filter: ownerFilter(),
+          callback: (_) => _loadReminderData(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'medications',
+          filter: ownerFilter(),
+          callback: (_) => _loadReminderData(),
+        )
+        .subscribe();
+    _musicRealtimeChannel = client
+        .channel('smriti-music-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'music_library_snapshots',
+          filter: ownerFilter(),
+          callback: (_) {
+            if (mounted) setState(() => _musicSyncRevision++);
+          },
+        )
+        .subscribe();
+    _calendarRealtimeChannel = client
+        .channel('smriti-calendar-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'calendar_events',
+          filter: ownerFilter(),
+          callback: (_) {
+            if (mounted) setState(() => _calendarSyncRevision++);
+          },
+        )
+        .subscribe();
+    _photoRealtimeChannel = client
+        .channel('smriti-photos-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'photo_assets',
+          filter: ownerFilter(),
+          callback: (_) {
+            if (mounted) setState(() => _photoSyncRevision++);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'albums',
+          filter: ownerFilter(),
+          callback: (_) {
+            if (mounted) setState(() => _photoSyncRevision++);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'confirmed_photo_people',
+          filter: ownerFilter(),
+          callback: (_) {
+            if (mounted) setState(() => _photoSyncRevision++);
+          },
+        )
+        .subscribe();
+    _familyRealtimeChannel = client
+        .channel('smriti-family-${user.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'family_circle_members',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'user_id',
+            value: user.id,
+          ),
+          callback: (_) {
+            if (mounted) setState(() => _familySyncRevision++);
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _loadAccountData() async {
+    final snapshot = await _accountDataRepository.load();
+    if (!mounted) return;
+    setState(() {
+      _contacts = snapshot.contacts;
+      _recallStories
+        ..clear()
+        ..addAll(snapshot.stories);
+      _storyConflicts
+        ..clear()
+        ..addAll(snapshot.storyConflicts);
+      _chatThreads
+        ..clear()
+        ..addAll(snapshot.threads);
+      _nextChatId = _chatThreads.isEmpty
+          ? 1
+          : _chatThreads
+                  .map((thread) => thread.id)
+                  .reduce((a, b) => a > b ? a : b) +
+              1;
+      _recallSuggestionsEnabled = snapshot.recallSuggestionsEnabled;
+      _accountDataLoading = false;
+    });
+  }
+
+  void _saveAccountData() {
+    final snapshot = AccountDataSnapshot(
+      contacts: [..._contacts],
+      stories: [..._recallStories],
+      threads: [..._chatThreads],
+      storyConflicts: [..._storyConflicts],
+      recallSuggestionsEnabled: _recallSuggestionsEnabled,
+    );
+    _accountDataQueue = _accountDataQueue
+        .then((_) => _accountDataRepository.save(snapshot))
+        .catchError((Object _) {});
+  }
+
+  void _updateContacts(List<ContactRecord> next) {
+    final now = DateTime.now();
+    setState(() {
+      _contacts = [
+        for (final item in next)
+          item.copyWith(
+            id: item.id.isEmpty ? _uuid.v4() : item.id,
+            updatedAt: item.updatedAt ?? now,
+          ),
+      ];
+    });
+    _saveAccountData();
+  }
+
+  void _updateThreads(List<ChatThread> next) {
+    final updated = [...next];
+    setState(() {
+      _chatThreads
+        ..clear()
+        ..addAll(updated);
+    });
+    _saveAccountData();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    final client = SupabaseRuntime.client;
+    if (client != null) {
+      if (_accountRealtimeChannel != null) {
+        unawaited(client.removeChannel(_accountRealtimeChannel!));
+      }
+      if (_reminderRealtimeChannel != null) {
+        unawaited(client.removeChannel(_reminderRealtimeChannel!));
+      }
+      if (_musicRealtimeChannel != null) {
+        unawaited(client.removeChannel(_musicRealtimeChannel!));
+      }
+      if (_calendarRealtimeChannel != null) {
+        unawaited(client.removeChannel(_calendarRealtimeChannel!));
+      }
+      if (_photoRealtimeChannel != null) {
+        unawaited(client.removeChannel(_photoRealtimeChannel!));
+      }
+      if (_familyRealtimeChannel != null) {
+        unawaited(client.removeChannel(_familyRealtimeChannel!));
+      }
+    }
     _speechToText.cancel();
     super.dispose();
   }
@@ -312,6 +528,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _saveRecallStory(RecallStory story) {
     setState(() => _recallStories.insert(0, story));
+    _saveAccountData();
   }
 
   void _replaceRecallStory(RecallStory story) {
@@ -319,10 +536,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final index = _recallStories.indexWhere((item) => item.id == story.id);
       if (index >= 0) _recallStories[index] = story;
     });
+    _saveAccountData();
   }
 
   void _deleteRecallStory(RecallStory story) {
     setState(() => _recallStories.removeWhere((item) => item.id == story.id));
+    _saveAccountData();
+  }
+
+  void _resolveStoryConflict(
+      RecallStoryConflict conflict, RecallStory selected) {
+    setState(() {
+      final index = _recallStories.indexWhere((item) => item.id == selected.id);
+      if (index == -1) {
+        _recallStories.add(selected);
+      } else {
+        _recallStories[index] = selected;
+      }
+      _storyConflicts.removeWhere((item) => item.storyId == conflict.storyId);
+    });
+    _saveAccountData();
   }
 
   void _submitFromHome(String text, String mode) {
@@ -350,6 +583,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _pendingMusicIntent = musicIntent;
       _topPage = musicIntent == null ? null : 'Music';
     });
+    _saveAccountData();
   }
 
   void _handleMusicIntent(String text) {
@@ -363,6 +597,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    if (_accountDataLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
     final strings = AppStrings(widget.locale);
     final displayName =
         widget.userName.trim().isEmpty ? 'Friend' : widget.userName.trim();
@@ -379,6 +616,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         activeThreadId: _activeChatThreadId,
         onActiveThreadChanged: (id) => setState(() => _activeChatThreadId = id),
         onMusicIntent: _handleMusicIntent,
+        onThreadsChanged: _updateThreads,
         recallService: _gentleRecallService,
         recallStories: _recallStories,
         recallSuggestionsEnabled: _recallSuggestionsEnabled,
@@ -389,7 +627,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       ),
       MyContactsScreen(
         contacts: _contacts,
-        onContactsChanged: (next) => setState(() => _contacts = next),
+        onContactsChanged: _updateContacts,
         recallService: _gentleRecallService,
         recallStories: _recallStories,
         recallSuggestionsEnabled: _recallSuggestionsEnabled,
@@ -421,12 +659,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final activePage = switch (_topPage) {
       'Home' => homePage,
       'Photos' => PhotosScreen(
+          syncRevision: _photoSyncRevision,
           recallService: _gentleRecallService,
           recallStories: _recallStories,
+          storyConflicts: _storyConflicts,
           recallSuggestionsEnabled: _recallSuggestionsEnabled,
           onRecallStorySaved: _saveRecallStory,
           onRecallStoryUpdated: _replaceRecallStory,
           onRecallStoryDeleted: _deleteRecallStory,
+          onStoryConflictResolved: _resolveStoryConflict,
           contributor: displayName,
           onOpenChatWithContext: _openChatWithRecallContext,
         ),
@@ -434,16 +675,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           locale: widget.locale,
           onLocaleChanged: widget.onLocaleChanged,
           onAccountTap: () => _openSecondary('Account'),
+          onCalendarTap: () => _openSecondary('Calendar'),
+          onFamilyTap: () => _openSecondary('Family Circle'),
           userName: displayName,
           onUserNameChanged: widget.onUserNameChanged,
           dob: widget.dob,
           onDobChanged: widget.onDobChanged,
           recallSuggestionsEnabled: _recallSuggestionsEnabled,
-          onRecallSuggestionsChanged: (enabled) => setState(
-            () => _recallSuggestionsEnabled = enabled,
-          ),
+          onRecallSuggestionsChanged: (enabled) {
+            setState(() => _recallSuggestionsEnabled = enabled);
+            _saveAccountData();
+          },
         ),
-      'Account' => const AccountScreen(),
+      'Account' => AccountScreen(
+          onSignInTap: widget.onAccountSignIn,
+          onNameChanged: widget.onUserNameChanged,
+        ),
+      'Calendar' => CalendarScreen(syncRevision: _calendarSyncRevision),
+      'Family Circle' => FamilyCircleScreen(syncRevision: _familySyncRevision),
       'Reminders' => RemindersScreen(
           reminders: _reminders,
           onRemindersChanged: _updateReminders,
@@ -452,6 +701,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
       'Music' => MusicScreen(
           contacts: _contacts,
+          syncRevision: _musicSyncRevision,
           initialMusicIntent: _pendingMusicIntent,
           onMusicIntentHandled: (intent) {
             if (_pendingMusicIntent == intent) {

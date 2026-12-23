@@ -74,6 +74,31 @@ class ReminderRepository {
     }
   }
 
+  /// Copies supported local guest records into the signed-in account without
+  /// deleting the guest copy. The existing merge/sync rules remain in force.
+  Future<void> migrateGuestDataToCurrentAccount() async {
+    if (_client?.auth.currentUser == null) return;
+    final guestReminders =
+        await _readList('smriti.reminders.v2.local', ReminderRecord.fromJson);
+    final guestMedications = await _readList(
+        'smriti.medications.v1.local', MedicationRecord.fromJson);
+    if (guestReminders.isEmpty && guestMedications.isEmpty) return;
+    final account = await load();
+    final reminders = _mergeById(
+      account.reminders,
+      guestReminders,
+      (item) => item.id,
+      (item) => item.updatedAt,
+    );
+    final medications = _mergeById(
+      account.medications,
+      guestMedications,
+      (item) => item.id,
+      (item) => item.updatedAt,
+    );
+    await save(reminders, medications);
+  }
+
   Future<void> save(
     List<ReminderRecord> reminders,
     List<MedicationRecord> medications,

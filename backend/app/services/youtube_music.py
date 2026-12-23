@@ -234,3 +234,27 @@ async def refresh_stale_favorite_snapshots() -> int:
                 # must not interrupt the weekly refresh for other accounts.
                 continue
     return refreshed
+
+
+async def delete_user_account(user_id: str) -> None:
+    """Remove private uploaded files before deleting the cascading auth row."""
+    if not (settings.supabase_url and settings.supabase_service_role_key):
+        raise MusicApiError("Account deletion is not configured on the API.")
+    base = settings.supabase_url.rstrip("/")
+    admin_headers = {
+        "apikey": settings.supabase_service_role_key,
+        "Authorization": f"Bearer {settings.supabase_service_role_key}",
+        "Content-Type": "application/json",
+    }
+    async with httpx.AsyncClient(timeout=30) as client:
+        removed = await client.post(
+            f"{base}/rest/v1/rpc/delete_smriti_user_storage",
+            headers=admin_headers,
+            json={"user_to_delete": user_id},
+        )
+        removed.raise_for_status()
+        response = await client.delete(
+            f"{base}/auth/v1/admin/users/{user_id}",
+            headers=admin_headers,
+        )
+        response.raise_for_status()

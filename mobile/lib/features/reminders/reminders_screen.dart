@@ -777,8 +777,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
               if (_reminderKind == ReminderKind.birthday) {
                 _reminderRecurrence = ReminderRecurrence.annually;
                 _reminderCategory = ReminderCategory.family;
-              } else if (_reminderRecurrence == ReminderRecurrence.annually)
+              } else if (_reminderRecurrence == ReminderRecurrence.annually) {
                 _reminderRecurrence = ReminderRecurrence.none;
+              }
               if (_reminderKind == ReminderKind.appointment) {
                 _reminderCategory = ReminderCategory.appointment;
               }

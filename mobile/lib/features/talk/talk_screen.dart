@@ -19,6 +19,7 @@ class TalkScreen extends StatefulWidget {
     this.threads,
     this.activeThreadId,
     this.onActiveThreadChanged,
+    this.onThreadsChanged,
     this.recallService,
     this.recallStories = const [],
     this.recallSuggestionsEnabled = true,
@@ -33,6 +34,7 @@ class TalkScreen extends StatefulWidget {
   final List<ChatThread>? threads;
   final int? activeThreadId;
   final ValueChanged<int?>? onActiveThreadChanged;
+  final ValueChanged<List<ChatThread>>? onThreadsChanged;
   final GentleRecallService? recallService;
   final List<RecallStory> recallStories;
   final bool recallSuggestionsEnabled;
@@ -222,6 +224,7 @@ class _TalkScreenState extends State<TalkScreen>
     if (_speakingMessageId?.startsWith('${thread.id}:') ?? false) {
       _stopSpeech();
     }
+    widget.onThreadsChanged?.call(_threads);
   }
 
   void _submit() {
@@ -252,9 +255,11 @@ class _TalkScreenState extends State<TalkScreen>
             'Conversation responses will be connected in the AI companion phase.',
       ));
       _controller.clear();
+      thread.updatedAt = DateTime.now();
     });
     _focusNode.requestFocus();
     widget.onMusicIntent?.call(text);
+    widget.onThreadsChanged?.call(_threads);
   }
 
   void _fillStarter(String starter) {

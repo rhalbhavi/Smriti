@@ -21,6 +21,7 @@ The default `AI_PROVIDER=mock` is a deterministic demo provider and says so in i
 - `POST /v1/reminders/interpret` — extracts a conservative title and a common time phrase; it always requires confirmation and does not save reminders.
 - `POST /v1/music/search` — searches YouTube videos by song/artist/style for a signed-in Supabase user.
 - `POST /v1/music/videos` — resolves a public YouTube video ID to verified title, channel, and thumbnail metadata.
+- `DELETE /v1/account` — validates the signed-in user's Supabase token, removes their Smriti private storage objects using a service-role-only RPC, then deletes the Auth user so foreign-key cascades remove cloud rows.
 
 The companion/chat and action routes are still an API foundation and do not have authentication or durable chat storage. Music search and link metadata routes require a valid Supabase bearer session and have a small per-user in-process request limit.
 
@@ -36,3 +37,5 @@ Set these variables on the backend only:
 The web/mobile app needs `SMRITI_API_BASE_URL` at build time, pointing to this API. The Google API key is never sent to the app. `POST /v1/music/search` returns YouTube video results; `POST /v1/music/videos` validates a public video ID and returns metadata. Search results are cached in memory for five minutes. Apply a shared rate limiter and production hardening before running multiple public API workers.
 
 The backend checks for stale favorite playlists every six hours. A playlist is refreshed only when it is at least seven days old and has explicit preferences to search. This job runs independently of whether the app is open. Each API instance runs the checker, so multi-worker deployments should run one worker or move the same refresh function behind a single scheduler to avoid duplicate YouTube quota use.
+
+`DELETE /v1/account` requires the `202612230001_auth_profiles_and_sync.sql` migration and `SUPABASE_SERVICE_ROLE_KEY`. The service-role key stays on the backend. The migration grants its storage cleanup function only to Supabase's `service_role`; the Flutter app never receives that key.

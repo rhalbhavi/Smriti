@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/gentle_recall.dart';
 import '../../core/services/gentle_recall_service.dart';
+import '../../core/services/family_circle_service.dart';
 import '../../shared/widgets/gentle_recall_card.dart';
 
 class MemoriesScreen extends StatefulWidget {
   const MemoriesScreen({
     super.key,
     this.stories = const [],
+    this.conflicts = const [],
+    this.onConflictResolved,
     this.onStorySaved,
     this.onStoryUpdated,
     this.onStoryDeleted,
@@ -17,6 +20,8 @@ class MemoriesScreen extends StatefulWidget {
   });
 
   final List<RecallStory> stories;
+  final List<RecallStoryConflict> conflicts;
+  final void Function(RecallStoryConflict, RecallStory)? onConflictResolved;
   final ValueChanged<RecallStory>? onStorySaved;
   final ValueChanged<RecallStory>? onStoryUpdated;
   final ValueChanged<RecallStory>? onStoryDeleted;
@@ -32,6 +37,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> {
   final List<RecallStory> _localStories = [];
   late final GentleRecallService _recallService =
       widget.recallService ?? GentleRecallService();
+  final FamilyCircleService _familyCircleService = FamilyCircleService();
   String _query = '';
 
   List<RecallStory> get _stories =>
@@ -60,6 +66,7 @@ class _MemoriesScreenState extends State<MemoriesScreen> {
             ),
           ]),
           const SizedBox(height: 16),
+          for (final conflict in widget.conflicts) _conflictCard(conflict),
           TextField(
             decoration: const InputDecoration(
               labelText: 'Search saved memories',
@@ -110,9 +117,59 @@ class _MemoriesScreenState extends State<MemoriesScreen> {
           ],
           const SizedBox(height: 8),
           const Text(
-              'Stories are saved for this app session on this device. Cloud sync is not connected.'),
+              'Saved stories sync privately when signed in. Guest stories remain on this device.'),
         ],
       );
+
+  Widget _conflictCard(RecallStoryConflict conflict) => Card(
+        color: Theme.of(context).colorScheme.tertiaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Choose which version to keep',
+                style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            const Text('This story changed on more than one device.'),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => _showConflictVersions(conflict),
+              child: const Text('Review versions'),
+            ),
+          ]),
+        ),
+      );
+
+  Future<void> _showConflictVersions(RecallStoryConflict conflict) async {
+    final selected = await showDialog<RecallStory>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Choose a story version'),
+        content: SizedBox(
+          width: 480,
+          child: ListView(shrinkWrap: true, children: [
+            for (final option in [
+              conflict.localVersion,
+              conflict.remoteVersion
+            ])
+              Card(
+                  child: ListTile(
+                title: Text(option.title),
+                subtitle: Text(option.text,
+                    maxLines: 5, overflow: TextOverflow.ellipsis),
+                onTap: () => Navigator.pop(context, option),
+              )),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Decide later'))
+        ],
+      ),
+    );
+    if (selected != null) widget.onConflictResolved?.call(conflict, selected);
+  }
 
   Widget _storyCard(RecallStory story) => Card(
         child: Padding(
@@ -140,8 +197,12 @@ class _MemoriesScreenState extends State<MemoriesScreen> {
                   onSelected: (value) {
                     if (value == 'edit') _editStory(story);
                     if (value == 'delete') _deleteStory(story);
+                    if (value == 'share') _shareStory(story);
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'share',
+                        child: Text('Share with Family Circle')),
                     PopupMenuItem(value: 'edit', child: Text('Edit')),
                     PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
@@ -155,6 +216,55 @@ class _MemoriesScreenState extends State<MemoriesScreen> {
           ),
         ),
       );
+
+  Future<void> _shareStory(RecallStory story) async {
+    try {
+      final circles = await _familyCircleService.load();
+      if (!mounted) return;
+      if (circles.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Create or join a Family Circle before sharing.')));
+        return;
+      }
+      final circle = await showDialog<FamilyCircleMembership>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Share this story'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text(
+                '“${story.title}” will be copied to the circle. Members can read the shared copy; your private story stays yours.'),
+            const SizedBox(height: 12),
+            for (final item in circles)
+              ListTile(
+                  title: Text(item.name),
+                  onTap: () => Navigator.pop(context, item)),
+          ]),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'))
+          ],
+        ),
+      );
+      if (circle == null) return;
+      await _familyCircleService.shareStory(
+        circleId: circle.circleId,
+        storyId: story.id,
+        title: story.title,
+        text: story.text,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Story shared with ${circle.name}.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text(
+                'Could not share this story. Check your connection and try again.')));
+      }
+    }
+  }
 
   String _sourceLabel(RecallStory story) => switch (story.source) {
         RecallStorySource.user => story.contributor == null

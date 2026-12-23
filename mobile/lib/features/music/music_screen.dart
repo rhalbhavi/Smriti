@@ -20,12 +20,14 @@ class MusicScreen extends StatefulWidget {
     this.repository,
     this.initialMusicIntent,
     this.onMusicIntentHandled,
+    this.syncRevision = 0,
   });
 
   final List<ContactRecord> contacts;
   final MusicRepository? repository;
   final MusicIntent? initialMusicIntent;
   final ValueChanged<MusicIntent>? onMusicIntentHandled;
+  final int syncRevision;
 
   @override
   State<MusicScreen> createState() => _MusicScreenState();
@@ -52,6 +54,9 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   void didUpdateWidget(covariant MusicScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.syncRevision != oldWidget.syncRevision) {
+      unawaited(_load());
+    }
     final intent = widget.initialMusicIntent;
     if (intent != null && intent != oldWidget.initialMusicIntent) {
       unawaited(_applyMusicIntent(intent));

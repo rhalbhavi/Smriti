@@ -4,12 +4,15 @@ import 'package:flutter/foundation.dart';
 class ContactRecord {
   const ContactRecord({
     required this.name,
+    this.id = '',
     this.relationship = '',
     this.relationshipConfirmed = false,
     this.phone = '',
     this.birthday,
+    this.updatedAt,
   });
 
+  final String id;
   final String name;
   final String relationship;
 
@@ -18,6 +21,46 @@ class ContactRecord {
   final bool relationshipConfirmed;
   final String phone;
   final DateTime? birthday;
+  final DateTime? updatedAt;
+
+  ContactRecord copyWith(
+          {String? id,
+          String? name,
+          String? relationship,
+          bool? relationshipConfirmed,
+          String? phone,
+          DateTime? birthday,
+          DateTime? updatedAt}) =>
+      ContactRecord(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        relationship: relationship ?? this.relationship,
+        relationshipConfirmed:
+            relationshipConfirmed ?? this.relationshipConfirmed,
+        phone: phone ?? this.phone,
+        birthday: birthday ?? this.birthday,
+        updatedAt: updatedAt ?? this.updatedAt,
+      );
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'name': name,
+        'relationship': relationship,
+        'relationship_confirmed': relationshipConfirmed,
+        'phone': phone,
+        'birthday': birthday?.toIso8601String(),
+        'updated_at': updatedAt?.toIso8601String(),
+      };
+
+  factory ContactRecord.fromJson(Map<String, Object?> json) => ContactRecord(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        relationship: json['relationship'] as String? ?? '',
+        relationshipConfirmed: json['relationship_confirmed'] as bool? ?? false,
+        phone: json['phone'] as String? ?? '',
+        birthday: DateTime.tryParse(json['birthday'] as String? ?? ''),
+        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+      );
 }
 
 enum ReminderCategory {

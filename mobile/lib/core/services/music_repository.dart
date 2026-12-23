@@ -88,6 +88,28 @@ class MusicRepository {
     }
   }
 
+  /// Copies local guest music into this signed-in account and keeps the
+  /// original guest snapshot on the device.
+  Future<void> migrateGuestDataToCurrentAccount() async {
+    if (_client?.auth.currentUser == null) return;
+    const guestKey = 'smriti.music.v1.local';
+    String? raw;
+    try {
+      raw = await _storage.read(key: guestKey) ?? _memoryFallback[guestKey];
+    } catch (_) {
+      raw = _memoryFallback[guestKey];
+    }
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final guest = MusicLibrarySnapshot.fromJson(
+          Map<String, Object?>.from(jsonDecode(raw) as Map));
+      final account = await load();
+      await save(_merge(guest, account));
+    } catch (_) {
+      // Leave malformed or unavailable guest data intact on the device.
+    }
+  }
+
   MusicLibrarySnapshot _merge(
       MusicLibrarySnapshot local, MusicLibrarySnapshot cloud) {
     final items = <String, MusicItem>{

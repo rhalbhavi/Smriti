@@ -10,6 +10,8 @@ class SettingsScreen extends StatelessWidget {
     required this.locale,
     required this.onLocaleChanged,
     required this.onAccountTap,
+    this.onCalendarTap,
+    this.onFamilyTap,
     this.userName = 'Friend',
     this.onUserNameChanged,
     this.dob,
@@ -20,6 +22,8 @@ class SettingsScreen extends StatelessWidget {
   final Locale locale;
   final ValueChanged<Locale> onLocaleChanged;
   final VoidCallback onAccountTap;
+  final VoidCallback? onCalendarTap;
+  final VoidCallback? onFamilyTap;
   final String userName;
   final ValueChanged<String>? onUserNameChanged;
   final PartialDateOfBirth? dob;
@@ -100,6 +104,25 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: onRecallSuggestionsChanged,
               ),
             ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: const Text('Calendar'),
+              subtitle: const Text('Events and important dates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onCalendarTap,
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.family_restroom_outlined),
+              title: const Text('Family Circle'),
+              subtitle:
+                  const Text('Invite people to content you choose to share'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onFamilyTap,
+            ),
+          ),
           Card(
             child: ListTile(
               leading: const Icon(Icons.account_circle_outlined),
