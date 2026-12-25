@@ -14,25 +14,13 @@ class YouTubeMusicException implements Exception {
 
 class YouTubeMusicService {
   YouTubeMusicService({http.Client? client})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   static const apiBaseUrl = String.fromEnvironment('SMRITI_API_BASE_URL');
   final http.Client _client;
 
-  Future<String> _token() async {
-    final token = SupabaseRuntime.client?.auth.currentSession?.accessToken;
-    if (token == null || token.isEmpty) {
-      throw const YouTubeMusicException(
-          'Sign in to search and import YouTube music.');
-    }
-    return token;
-  }
-
   Future<List<MusicItem>> search(String query) async {
-    final response = await _post('/v1/music/search', {
-      'query': query,
-      'limit': 12,
-    });
+    final response = await _post('/search', {'query': query, 'limit': 12});
     final body = jsonDecode(response.body) as Map<String, dynamic>;
     return (body['items'] as List? ?? const [])
         .whereType<Map>()
@@ -41,7 +29,7 @@ class YouTubeMusicService {
   }
 
   Future<MusicItem?> lookupVideo(String videoId) async {
-    final response = await _post('/v1/music/videos', {'video_id': videoId});
+    final response = await _post('/videos', {'video_id': videoId});
     if (response.statusCode == 204 || response.body.trim() == 'null') {
       return null;
     }
@@ -51,16 +39,21 @@ class YouTubeMusicService {
   Future<http.Response> _post(String path, Map<String, Object?> body) async {
     if (apiBaseUrl.isEmpty) {
       throw const YouTubeMusicException(
-          'YouTube search needs SMRITI_API_BASE_URL and a configured backend API key.');
+        'This app build has no Smriti music API URL configured.',
+      );
     }
-    final token = await _token();
+    final token = SupabaseRuntime.client?.auth.currentSession?.accessToken;
+    final guestPath = token == null || token.isEmpty ? '/guest' : '';
     try {
       final response = await _client
           .post(
-            Uri.parse('${apiBaseUrl.replaceFirst(RegExp(r'/$'), '')}$path'),
+            Uri.parse(
+              '${apiBaseUrl.replaceFirst(RegExp(r'/$'), '')}/v1/music$guestPath$path',
+            ),
             headers: {
-              'Authorization': 'Bearer $token',
               'Content-Type': 'application/json',
+              if (token != null && token.isNotEmpty)
+                'Authorization': 'Bearer $token',
             },
             body: jsonEncode(body),
           )
@@ -78,14 +71,15 @@ class YouTubeMusicService {
       rethrow;
     } catch (_) {
       throw const YouTubeMusicException(
-          'Could not reach the Smriti music service. Check your connection.');
+        'Could not reach the Smriti music service. Check your connection.',
+      );
     }
   }
 
   MusicItem _item(Map<String, dynamic> json) => MusicItem(
-        videoId: json['video_id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        artist: json['artist'] as String? ?? '',
-        thumbnailUrl: json['thumbnail_url'] as String? ?? '',
-      );
+    videoId: json['video_id'] as String? ?? '',
+    title: json['title'] as String? ?? '',
+    artist: json['artist'] as String? ?? '',
+    thumbnailUrl: json['thumbnail_url'] as String? ?? '',
+  );
 }

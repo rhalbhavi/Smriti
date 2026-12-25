@@ -290,11 +290,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) => Column(children: [
         Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 8),
-            child: Row(children: [
-              Expanded(
-                  child: Text('Calendar',
-                      style: Theme.of(context).textTheme.headlineMedium)),
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                    child: Text('Calendar',
+                        style: Theme.of(context).textTheme.headlineMedium)),
               IconButton(
                   tooltip: 'Add event',
                   onPressed: () => _edit(),

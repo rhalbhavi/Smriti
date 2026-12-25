@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -20,6 +22,9 @@ class HomeScreen extends StatefulWidget {
     this.userName = 'Friend',
     this.onOpenPhotoAlbum,
     this.onOpenReminders,
+    this.onOpenMyCircle,
+    this.primaryCaregiverName,
+    this.showSmallMoments = true,
     this.onSubmitChat,
     this.contacts = const [],
     this.reminders = const [],
@@ -34,6 +39,7 @@ class HomeScreen extends StatefulWidget {
     this.initialWeather,
     this.promptForLocationOnOpen = false,
     this.onLocationPromptHandled,
+    this.onDashboardOpened,
     this.missedCallService,
     this.pickDevicePhotos,
     this.recallService,
@@ -41,11 +47,21 @@ class HomeScreen extends StatefulWidget {
     this.recallSuggestionsEnabled = true,
     this.onRecallStorySaved,
     this.onOpenChatWithContext,
+    this.locationEnabled = true,
+    this.suggestions = const [
+      'Create a reminder',
+      'Plan an activity for me',
+      'Add a medication',
+      'Play my favorite songs',
+    ],
   });
 
   final String userName;
   final VoidCallback? onOpenPhotoAlbum;
   final VoidCallback? onOpenReminders;
+  final VoidCallback? onOpenMyCircle;
+  final String? primaryCaregiverName;
+  final bool showSmallMoments;
   final void Function(String text, String mode)? onSubmitChat;
   final List<ContactRecord> contacts;
   final List<ReminderRecord> reminders;
@@ -60,6 +76,7 @@ class HomeScreen extends StatefulWidget {
   final WeatherSnapshot? initialWeather;
   final bool promptForLocationOnOpen;
   final VoidCallback? onLocationPromptHandled;
+  final Future<void> Function()? onDashboardOpened;
   final MissedCallService? missedCallService;
   final Future<List<Uint8List>> Function()? pickDevicePhotos;
   final GentleRecallService? recallService;
@@ -67,6 +84,8 @@ class HomeScreen extends StatefulWidget {
   final bool recallSuggestionsEnabled;
   final ValueChanged<RecallStory>? onRecallStorySaved;
   final ValueChanged<GentleRecallContext>? onOpenChatWithContext;
+  final bool locationEnabled;
+  final List<String> suggestions;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -103,11 +122,45 @@ class _HomeScreenState extends State<HomeScreen> {
     _weather = widget.initialWeather;
     _gentleRecallService = widget.recallService ?? GentleRecallService();
     if (widget.initialWeather == null) {
-      if (widget.promptForLocationOnOpen) {
+      if (!widget.locationEnabled) {
+        _weatherError = _locationSettingsMessage;
+        _scheduleDashboardOpened();
+      } else if (widget.promptForLocationOnOpen) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _showLocationPermissionPrompt();
+          if (!mounted) return;
+          unawaited(() async {
+            await _showLocationPermissionPrompt();
+            await widget.onDashboardOpened?.call();
+          }());
         });
       } else {
+        _loadDeviceLocation();
+        _scheduleDashboardOpened();
+      }
+    } else {
+      _scheduleDashboardOpened();
+    }
+  }
+
+  void _scheduleDashboardOpened() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.onDashboardOpened != null) {
+        unawaited(widget.onDashboardOpened!());
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.locationEnabled != widget.locationEnabled) {
+      if (!widget.locationEnabled) {
+        setState(() {
+          _weather = null;
+          _weatherLoading = false;
+          _weatherError = _locationSettingsMessage;
+        });
+      } else if (widget.initialWeather == null) {
         _loadDeviceLocation();
       }
     }
@@ -129,16 +182,19 @@ class _HomeScreenState extends State<HomeScreen> {
             child: const Text('Not now'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () {
+              Navigator.of(context).pop(true);
+              // Start the platform request in this same tap callback. Browsers
+              // require the geolocation call to follow a user gesture.
+              unawaited(_loadDeviceLocation());
+            },
             child: const Text('Continue'),
           ),
         ],
       ),
     );
     if (!mounted) return;
-    if (allowLocation == true) {
-      await _loadDeviceLocation();
-    } else {
+    if (allowLocation != true) {
       _locationFailed(_locationSettingsMessage);
     }
   }
@@ -152,28 +208,42 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final coordinates = await _deviceLocationService.currentCoordinates();
       final place = await _weatherClient.resolveCoordinates(
-          latitude: coordinates.latitude, longitude: coordinates.longitude);
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+      );
       final label = place?.name ?? 'Your location';
       final snapshot = await _weatherClient.fetchCurrentWeather(
-          latitude: coordinates.latitude,
-          longitude: coordinates.longitude,
-          locationName: label);
+        latitude: coordinates.latitude,
+        longitude: coordinates.longitude,
+        locationName: label,
+      );
       if (!mounted) return;
       setState(() {
         _weatherLoading = false;
         _weather = snapshot;
-        _weatherError =
-            snapshot == null ? 'Weather is unavailable right now' : null;
+        _weatherError = snapshot == null
+            ? 'Weather is unavailable right now'
+            : null;
         _locationStatus = snapshot == null ? null : 'Using device location';
       });
     } on LocationPermissionDeniedException {
-      _locationFailed(_locationSettingsMessage);
+      _locationFailed(
+        kIsWeb
+            ? 'Location was blocked. Allow it in the browser site controls near the address bar, then try again.'
+            : 'Location access was denied. Allow it in your device settings, then try again.',
+      );
     } on LocationPermissionPermanentlyDeniedException {
-      _locationFailed(_locationSettingsMessage);
+      _locationFailed(
+        'Location access is blocked for Smriti. Allow it in your device settings, then try again.',
+      );
     } on LocationServiceDisabledException {
-      _locationFailed(_locationSettingsMessage);
+      _locationFailed(
+        'Turn on Location Services on your device, then try again.',
+      );
     } catch (_) {
-      _locationFailed(_locationSettingsMessage);
+      _locationFailed(
+        'Weather could not be loaded. Check your connection and try again.',
+      );
     }
   }
 
@@ -194,11 +264,13 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final photos = widget.pickDevicePhotos != null
           ? await widget.pickDevicePhotos!()
-          : await _readPickedPhotos(await ImagePicker().pickMultiImage(
-              maxWidth: 1280,
-              maxHeight: 1280,
-              imageQuality: 80,
-            ));
+          : await _readPickedPhotos(
+              await ImagePicker().pickMultiImage(
+                maxWidth: 1280,
+                maxHeight: 1280,
+                imageQuality: 80,
+              ),
+            );
       if (!mounted || photos.isEmpty) return;
       setState(() {
         _smallMomentPhotos = photos;
@@ -260,8 +332,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final name =
-        widget.userName.trim().isEmpty ? 'Friend' : widget.userName.trim();
+    final name = widget.userName.trim().isEmpty
+        ? 'Friend'
+        : widget.userName.trim();
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -272,54 +345,64 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 600;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Keep the date and weather together, with music alongside them.
-                _buildTopDashboard(
-                  context: context,
-                  now: now,
-                  name: name,
-                  compact: compact,
-                ),
-                const SizedBox(height: 22),
+          return Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 76),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildTopDashboard(context: context, now: now, name: name),
+                    _buildLocationWeatherStatus(context),
+                    const SizedBox(height: 22),
 
-                if (widget.recallSuggestionsEnabled &&
-                    widget.recallStories.isNotEmpty) ...[
-                  Builder(builder: _buildLittleMoment),
-                  const SizedBox(height: 14),
-                ],
+                    if (widget.recallSuggestionsEnabled &&
+                        widget.recallStories.isNotEmpty) ...[
+                      Builder(builder: _buildLittleMoment),
+                      const SizedBox(height: 14),
+                    ],
 
-                // Cards follow the requested left-to-right order.
-                Text(
-                  'Quick Access',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 10),
-                _buildQuickAccessRow(context),
-                const SizedBox(height: 22),
+                    // Cards follow the requested left-to-right order.
+                    _buildQuickAccessRow(context),
+                    const SizedBox(height: 22),
 
-                // Embedded Chat Prompt Section
-                Center(
-                  child: ChatPromptSection(
-                    displayName: name,
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    hasText: _hasText,
-                    hasFocus: _hasFocus,
-                    selectedMode: _selectedMode,
-                    onModeChanged: (mode) =>
-                        setState(() => _selectedMode = mode),
-                    onFillStarter: _fillStarter,
-                    onSubmitted: _submit,
-                    showGreeting: false,
-                  ),
+                    // Embedded Chat Prompt Section
+                    Center(
+                      child: ChatPromptSection(
+                        displayName: name,
+                        controller: _controller,
+                        focusNode: _focusNode,
+                        hasText: _hasText,
+                        hasFocus: _hasFocus,
+                        selectedMode: _selectedMode,
+                        onModeChanged: (mode) =>
+                            setState(() => _selectedMode = mode),
+                        onFillStarter: _fillStarter,
+                        onSubmitted: _submit,
+                        suggestions: widget.suggestions,
+                        showGreeting: false,
+                        showCompanionImage: false,
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                  ],
                 ),
-                const SizedBox(height: 22),
-              ],
-            ),
+              ),
+              Positioned(
+                right: 22,
+                bottom: 16,
+                child: _FloatingMusicThumbnail(
+                  track: widget.lastPlayedTrack,
+                  isPlaying: widget.isPlaylistPlaying,
+                  onTap:
+                      widget.lastPlayedTrack != null &&
+                          widget.onTogglePlaylist != null
+                      ? widget.onTogglePlaylist
+                      : null,
+                  size: compact ? 35 : 43,
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -354,9 +437,8 @@ class _HomeScreenState extends State<HomeScreen> {
     required BuildContext context,
     required DateTime now,
     required String name,
-    required bool compact,
   }) {
-    final dateBlock = Column(
+    final greetingBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -366,198 +448,117 @@ class _HomeScreenState extends State<HomeScreen> {
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.headlineMedium,
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 2),
         Text(
-          '${_weekday(now.weekday)}, ${now.day} ${_month(now.month)}',
-          style: Theme.of(context).textTheme.bodyLarge,
+          MaterialLocalizations.of(context).formatFullDate(now),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppTheme.ink),
         ),
-        const SizedBox(height: 4),
-        _buildCompactWeather(context, showLocation: !compact),
       ],
     );
 
-    final recentPlaylist = _buildRecentPlaylist(context, compact: compact);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: dateBlock),
-            const SizedBox(width: 12),
-            Align(alignment: Alignment.topRight, child: recentPlaylist),
-          ],
-        ),
-      ],
-    );
+    return greetingBlock;
   }
 
-  Widget _buildRecentPlaylist(BuildContext context, {required bool compact}) {
-    final track = widget.lastPlayedTrack;
-    final canPlay = track != null && widget.onTogglePlaylist != null;
-    final art = track?.artworkUrl;
-    return Semantics(
-      label: 'Recently played playlist',
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: compact ? 210 : 258),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: SizedBox(
-              width: 40,
-              height: 40,
-              child: art == null || art.isEmpty
-                  ? const ColoredBox(
-                      color: AppTheme.peach,
-                      child: Icon(Icons.music_note_outlined,
-                          size: 21, color: AppTheme.ink),
-                    )
-                  : Image.network(art,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const ColoredBox(
-                            color: AppTheme.peach,
-                            child: Icon(Icons.music_note_outlined,
-                                size: 21, color: AppTheme.ink),
-                          )),
+  Widget _buildLocationWeatherStatus(BuildContext context) {
+    if (!_weatherLoading && _weatherError == null && _weather == null) {
+      return const SizedBox.shrink();
+    }
+
+    final message = _weatherLoading
+        ? 'Getting your location…'
+        : _weatherError ??
+              '${_weather!.locationName} · ${_weather!.temperatureCelsius}°C · ${_weather!.condition}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          if (_weatherLoading)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Icon(
+              _weatherError == null
+                  ? Icons.cloud_outlined
+                  : Icons.location_off_outlined,
+              size: 18,
+              color: AppTheme.ink,
             ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: Theme.of(context).textTheme.bodySmall),
           ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(track?.playlistName ?? 'Recently played',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w600)),
-                Text(track?.title ?? 'No playlist yet',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14)),
-                if (track != null)
-                  Text(track.artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12)),
-              ],
+          if (!_weatherLoading &&
+              _weatherError != null &&
+              widget.locationEnabled)
+            TextButton(
+              onPressed: _loadDeviceLocation,
+              child: const Text('Retry'),
             ),
-          ),
-          IconButton(
-            tooltip:
-                widget.isPlaylistPlaying ? 'Pause playlist' : 'Play playlist',
-            visualDensity: VisualDensity.compact,
-            onPressed: canPlay ? widget.onTogglePlaylist : null,
-            icon: Icon(widget.isPlaylistPlaying
-                ? Icons.pause_circle_outline
-                : Icons.play_circle_outline),
-          ),
-        ]),
+        ],
       ),
     );
   }
 
-  Widget _buildCompactWeather(
-    BuildContext context, {
-    required bool showLocation,
-  }) {
-    final weather = _weather;
-    final icon = weather == null
-        ? Icons.wb_sunny_outlined
-        : _weatherIcon(weather.weatherCode);
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: _loadDeviceLocation,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildQuickAccessRow(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final events = _buildEventsAndRemindersCard(context);
+      final moments = widget.showSmallMoments
+          ? _buildSmallMomentsCard(context)
+          : null;
+      final caregiver = widget.primaryCaregiverName;
+      final circle = caregiver == null
+          ? null
+          : _QuickAccessCard(
+              icon: Icons.people_outline,
+              tint: AppTheme.goldSoft,
+              title: 'My Circle',
+              headline: caregiver,
+              subtitle: 'Caregiver connected',
+              onTap: widget.onOpenMyCircle,
+            );
+      if (constraints.maxWidth < 340) {
+        return Column(
           children: [
-            Icon(icon, size: 24, color: AppTheme.ink),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                crossAxisAlignment: _weatherError != null || !showLocation
-                    ? CrossAxisAlignment.end
-                    : CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_weatherLoading)
-                    Text(
-                      'Updating weather…',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    )
-                  else if (weather != null)
-                    Text(
-                      '${weather.temperatureCelsius}° · ${weather.condition}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                    )
-                  else
-                    Text(
-                      _weatherError ??
-                          _locationStatus ??
-                          'Tap to use device weather',
-                      maxLines: _weatherError == null ? 1 : 4,
-                      overflow: _weatherError == null
-                          ? TextOverflow.ellipsis
-                          : TextOverflow.clip,
-                      textAlign: _weatherError != null || !showLocation
-                          ? TextAlign.right
-                          : TextAlign.left,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontSize: _weatherError != null &&
-                                    _weatherError!.startsWith(
-                                        'Could not access device location')
-                                ? 16
-                                : null,
-                          ),
-                    ),
-                  if (weather != null)
-                    Text(
-                      showLocation ? weather.locationName : 'Local weather',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.ink.withValues(alpha: 0.7),
-                          ),
-                    ),
-                ],
-              ),
-            ),
+            if (circle != null) ...[circle, const SizedBox(height: 10)],
+            events,
+            if (moments != null) ...[const SizedBox(height: 10), moments],
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickAccessRow(BuildContext context) => IntrinsicHeight(
+        );
+      }
+      return IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _buildEventsAndRemindersCard(context)),
-            const SizedBox(width: 10),
-            Expanded(child: _buildSmallMomentsCard(context)),
+            if (circle != null) ...[
+              Expanded(child: circle),
+              const SizedBox(width: 10),
+            ],
+            Expanded(child: events),
+            if (moments != null) ...[
+              const SizedBox(width: 10),
+              Expanded(child: moments),
+            ],
           ],
         ),
       );
+    },
+  );
 
   Widget _buildEventsAndRemindersCard(BuildContext context) {
-    final pending = ReminderOccurrenceService().upcoming(
-      reminders: widget.reminders,
-      medications: widget.medications,
-      days: 30,
-    )..sort((a, b) {
-        if (a.priority != b.priority) return a.priority ? -1 : 1;
-        return a.dueAt.compareTo(b.dueAt);
-      });
+    final pending =
+        ReminderOccurrenceService().upcoming(
+          reminders: widget.reminders,
+          medications: widget.medications,
+          days: 30,
+        )..sort((a, b) {
+          if (a.priority != b.priority) return a.priority ? -1 : 1;
+          return a.dueAt.compareTo(b.dueAt);
+        });
     final visible = pending.take(3).toList();
     final undated = widget.reminders
         .where((item) => item.active && item.scheduledAt == null && !item.done)
@@ -568,83 +569,98 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final reminder in undated) _homeUndatedRow(reminder),
     ];
     return _QuickAccessCard(
-        icon: Icons.event_note_outlined,
-        tint: AppTheme.goldSoft,
-        title: 'Events & Reminders',
-        headline: children.isEmpty ? 'Nothing scheduled' : '',
-        subtitle: children.isEmpty ? 'No reminders due' : '',
-        content: children.isEmpty ? null : Column(children: children),
-        onTap: widget.onOpenReminders);
+      icon: Icons.event_note_outlined,
+      tint: AppTheme.goldSoft,
+      title: 'Events & Reminders',
+      headline: children.isEmpty ? 'Nothing scheduled' : '',
+      subtitle: children.isEmpty ? 'No reminders due' : '',
+      content: children.isEmpty ? null : Column(children: children),
+      onTap: widget.onOpenReminders,
+    );
   }
 
-  Widget _homeUpcomingRow(BuildContext context, UpcomingReminderItem item) =>
-      SizedBox(
-        height: 48,
-        child: Row(children: [
-          Icon(
-              item.isMedication || item.isRefill
-                  ? Icons.medication_outlined
-                  : Icons.notifications_none,
-              size: 19),
-          const SizedBox(width: 7),
-          Expanded(
-              child: Column(
+  Widget _homeUpcomingRow(
+    BuildContext context,
+    UpcomingReminderItem item,
+  ) => SizedBox(
+    height: 48,
+    child: Row(
+      children: [
+        Icon(
+          item.isMedication || item.isRefill
+              ? Icons.medication_outlined
+              : Icons.notifications_none,
+          size: 19,
+        ),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
               Text(
-                  '${TimeOfDay.fromDateTime(item.dueAt).format(context)} · ${item.isMedication ? 'Medication' : 'Reminder'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11)),
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                '${TimeOfDay.fromDateTime(item.dueAt).format(context)} · ${item.isMedication ? 'Medication' : 'Reminder'}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11),
+              ),
             ],
-          )),
-          if (!item.isMedication && !item.isRefill)
-            IconButton(
-              tooltip: 'Complete ${item.title}',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _completeHomeReminder(item),
-              icon: const Icon(Icons.check_circle_outline, size: 21),
-            )
-          else if (item.isMedication)
-            PopupMenuButton<String>(
-              tooltip: 'Record medication status',
-              padding: EdgeInsets.zero,
-              onSelected: (status) => _recordHomeMedication(item, status),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'taken', child: Text('Confirm taken')),
-                PopupMenuItem(value: 'skipped', child: Text('Mark skipped')),
-                PopupMenuItem(
-                    value: 'snoozed', child: Text('Snooze 10 minutes')),
-              ],
-            ),
-        ]),
-      );
+          ),
+        ),
+        if (!item.isMedication && !item.isRefill)
+          IconButton(
+            tooltip: 'Complete ${item.title}',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _completeHomeReminder(item),
+            icon: const Icon(Icons.check_circle_outline, size: 21),
+          )
+        else if (item.isMedication)
+          PopupMenuButton<String>(
+            tooltip: 'Record medication status',
+            padding: EdgeInsets.zero,
+            onSelected: (status) => _recordHomeMedication(item, status),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'taken', child: Text('Confirm taken')),
+              PopupMenuItem(value: 'skipped', child: Text('Mark skipped')),
+              PopupMenuItem(value: 'snoozed', child: Text('Snooze 10 minutes')),
+            ],
+          ),
+      ],
+    ),
+  );
 
   Widget _homeUndatedRow(ReminderRecord reminder) => SizedBox(
-        height: 40,
-        child: Row(children: [
-          const Icon(Icons.notifications_none, size: 19),
-          const SizedBox(width: 7),
-          Expanded(
-              child: Text(reminder.text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600))),
-          IconButton(
-            tooltip: 'Complete ${reminder.text}',
-            visualDensity: VisualDensity.compact,
-            onPressed: () => _completeHomeUndatedReminder(reminder),
-            icon: const Icon(Icons.check_circle_outline, size: 21),
+    height: 40,
+    child: Row(
+      children: [
+        const Icon(Icons.notifications_none, size: 19),
+        const SizedBox(width: 7),
+        Expanded(
+          child: Text(
+            reminder.text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
           ),
-        ]),
-      );
+        ),
+        IconButton(
+          tooltip: 'Complete ${reminder.text}',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => _completeHomeUndatedReminder(reminder),
+          icon: const Icon(Icons.check_circle_outline, size: 21),
+        ),
+      ],
+    ),
+  );
 
   void _completeHomeReminder(UpcomingReminderItem item) {
     final reminder = widget.reminders
@@ -658,18 +674,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ? reminder.copyWith(done: true, updatedAt: DateTime.now())
         : reminder.copyWith(
             completedOccurrenceKeys: {...reminder.completedOccurrenceKeys, key},
-            updatedAt: DateTime.now());
-    widget.onRemindersChanged?.call(widget.reminders
-        .map((entry) => entry.id == reminder.id ? updated : entry)
-        .toList());
+            updatedAt: DateTime.now(),
+          );
+    widget.onRemindersChanged?.call(
+      widget.reminders
+          .map((entry) => entry.id == reminder.id ? updated : entry)
+          .toList(),
+    );
   }
 
   void _completeHomeUndatedReminder(ReminderRecord reminder) {
-    widget.onRemindersChanged?.call(widget.reminders
-        .map((entry) => entry.id == reminder.id
-            ? entry.copyWith(done: true, updatedAt: DateTime.now())
-            : entry)
-        .toList());
+    widget.onRemindersChanged?.call(
+      widget.reminders
+          .map(
+            (entry) => entry.id == reminder.id
+                ? entry.copyWith(done: true, updatedAt: DateTime.now())
+                : entry,
+          )
+          .toList(),
+    );
   }
 
   void _recordHomeMedication(UpcomingReminderItem item, String status) {
@@ -683,21 +706,26 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => MedicationLogStatus.snoozed,
     };
     final now = DateTime.now();
-    final updated = medication.copyWith(logs: [
-      ...medication.logs,
-      MedicationLog(
-        id: _uuid.v4(),
-        scheduledAt: item.scheduledAt,
-        status: logStatus,
-        confirmedAt: now,
-        snoozedUntil: logStatus == MedicationLogStatus.snoozed
-            ? now.add(const Duration(minutes: 10))
-            : null,
-      )
-    ], updatedAt: now);
-    widget.onMedicationsChanged?.call(widget.medications
-        .map((entry) => entry.id == medication.id ? updated : entry)
-        .toList());
+    final updated = medication.copyWith(
+      logs: [
+        ...medication.logs,
+        MedicationLog(
+          id: _uuid.v4(),
+          scheduledAt: item.scheduledAt,
+          status: logStatus,
+          confirmedAt: now,
+          snoozedUntil: logStatus == MedicationLogStatus.snoozed
+              ? now.add(const Duration(minutes: 10))
+              : null,
+        ),
+      ],
+      updatedAt: now,
+    );
+    widget.onMedicationsChanged?.call(
+      widget.medications
+          .map((entry) => entry.id == medication.id ? updated : entry)
+          .toList(),
+    );
   }
 
   Widget _buildSmallMomentsCard(BuildContext context) {
@@ -717,8 +745,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       const Icon(Icons.photo_library_outlined, size: 28),
                       const SizedBox(height: 4),
-                      Text('Small Moments',
-                          style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        'Small Moments',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ],
                   ),
                 ),
@@ -752,8 +782,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    child: Text('Small Moments',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'Small Moments',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
@@ -796,43 +828,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  static IconData _weatherIcon(int code) {
-    if (code == 0) return Icons.wb_sunny_outlined;
-    if (code <= 3) return Icons.cloud_outlined;
-    if (code == 45 || code == 48) return Icons.foggy;
-    if (code >= 95) return Icons.thunderstorm_outlined;
-    if (code >= 71 && code <= 86) return Icons.ac_unit_outlined;
-    return Icons.grain_outlined;
-  }
-
   static String _greeting(int hour) => hour < 12
       ? 'Good Morning'
       : hour < 17
-          ? 'Good Afternoon'
-          : 'Good Evening';
-  static String _weekday(int day) => const [
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Sunday',
-      ][day - 1];
-  static String _month(int month) => const [
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-      ][month - 1];
+      ? 'Good Afternoon'
+      : 'Good Evening';
 }
 
 class _QuickAccessCard extends StatelessWidget {
@@ -899,8 +899,8 @@ class _QuickAccessCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -908,8 +908,8 @@ class _QuickAccessCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.ink.withValues(alpha: 0.78),
-                        ),
+                      color: AppTheme.ink.withValues(alpha: 0.78),
+                    ),
                   ),
                 ],
               ],
@@ -925,4 +925,114 @@ bool _isPhonePortrait(BuildContext context) {
   final media = MediaQuery.of(context);
   return media.orientation == Orientation.portrait &&
       media.size.shortestSide < 600;
+}
+
+class _FloatingMusicThumbnail extends StatefulWidget {
+  const _FloatingMusicThumbnail({
+    required this.track,
+    required this.isPlaying,
+    required this.onTap,
+    required this.size,
+  });
+
+  final MusicTrackRecord? track;
+  final bool isPlaying;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  State<_FloatingMusicThumbnail> createState() =>
+      _FloatingMusicThumbnailState();
+}
+
+class _FloatingMusicThumbnailState extends State<_FloatingMusicThumbnail> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final track = widget.track;
+    final art = track?.artworkUrl;
+    final playlistName = track?.playlistName?.trim() ?? '';
+    final tooltipText = widget.isPlaying
+        ? 'Pause'
+        : (playlistName.isNotEmpty ? playlistName : 'Play');
+
+    return Semantics(
+      button: widget.onTap != null,
+      label: tooltipText,
+      child: Tooltip(
+        message: tooltipText,
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          cursor: widget.onTap != null
+              ? SystemMouseCursors.click
+              : SystemMouseCursors.basic,
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (art == null || art.isEmpty)
+                      ColoredBox(
+                        color: AppTheme.peach,
+                        child: Icon(
+                          Icons.music_note_outlined,
+                          size: widget.size * 0.52,
+                          color: AppTheme.ink,
+                        ),
+                      )
+                    else
+                      Image.network(
+                        art,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => ColoredBox(
+                          color: AppTheme.peach,
+                          child: Icon(
+                            Icons.music_note_outlined,
+                            size: widget.size * 0.52,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                      ),
+                    AnimatedOpacity(
+                      opacity: _hovered ? 1.0 : 0.0,
+                      duration: const Duration(milliseconds: 140),
+                      child: ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        child: Center(
+                          child: Icon(
+                            widget.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: widget.size * 0.62,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

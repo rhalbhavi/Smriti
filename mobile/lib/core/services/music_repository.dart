@@ -11,7 +11,7 @@ import '../models/music_intent.dart';
 /// Offline-first music metadata storage. Video audio is never downloaded.
 class MusicRepository {
   MusicRepository({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   static const _uuid = Uuid();
   final FlutterSecureStorage _storage;
@@ -25,16 +25,19 @@ class MusicRepository {
     try {
       final value = await _storage.read(key: _key) ?? _memoryFallback[_key];
       final localSnapshot = value == null
-          ? MusicLibrarySnapshot(playlists: [
-              MusicPlaylist(
-                id: _uuid.v4(),
-                name: 'My Favorite Songs',
-                description: 'Songs I enjoy, brought together in one place.',
-                isFavorite: true,
-              ),
-            ])
+          ? MusicLibrarySnapshot(
+              playlists: [
+                MusicPlaylist(
+                  id: _uuid.v4(),
+                  name: 'My Favorite Songs',
+                  description: 'Songs I enjoy, brought together in one place.',
+                  isFavorite: true,
+                ),
+              ],
+            )
           : MusicLibrarySnapshot.fromJson(
-              Map<String, Object?>.from(jsonDecode(value) as Map));
+              Map<String, Object?>.from(jsonDecode(value) as Map),
+            );
       final client = _client;
       final user = client?.auth.currentUser;
       if (client == null || user == null) return localSnapshot;
@@ -50,8 +53,9 @@ class MusicRepository {
         }
         final state = row['state'];
         if (state is Map) {
-          final cloudSnapshot =
-              MusicLibrarySnapshot.fromJson(Map<String, Object?>.from(state));
+          final cloudSnapshot = MusicLibrarySnapshot.fromJson(
+            Map<String, Object?>.from(state),
+          );
           final merged = _merge(localSnapshot, cloudSnapshot);
           await save(merged);
           return merged;
@@ -88,8 +92,6 @@ class MusicRepository {
     }
   }
 
-  /// Copies local guest music into this signed-in account and keeps the
-  /// original guest snapshot on the device.
   Future<void> migrateGuestDataToCurrentAccount() async {
     if (_client?.auth.currentUser == null) return;
     const guestKey = 'smriti.music.v1.local';
@@ -102,16 +104,19 @@ class MusicRepository {
     if (raw == null || raw.isEmpty) return;
     try {
       final guest = MusicLibrarySnapshot.fromJson(
-          Map<String, Object?>.from(jsonDecode(raw) as Map));
+        Map<String, Object?>.from(jsonDecode(raw) as Map),
+      );
       final account = await load();
       await save(_merge(guest, account));
     } catch (_) {
-      // Leave malformed or unavailable guest data intact on the device.
+      // Preserve the local guest library if the account copy cannot be saved.
     }
   }
 
   MusicLibrarySnapshot _merge(
-      MusicLibrarySnapshot local, MusicLibrarySnapshot cloud) {
+    MusicLibrarySnapshot local,
+    MusicLibrarySnapshot cloud,
+  ) {
     final items = <String, MusicItem>{
       for (final item in local.items) item.videoId: item,
       for (final item in cloud.items) item.videoId: item,
@@ -120,8 +125,9 @@ class MusicRepository {
       for (final playlist in local.playlists) playlist.id: playlist,
       for (final playlist in cloud.playlists) playlist.id: playlist,
     };
-    final favoritePlaylists =
-        playlists.values.where((playlist) => playlist.isFavorite).toList();
+    final favoritePlaylists = playlists.values
+        .where((playlist) => playlist.isFavorite)
+        .toList();
     if (favoritePlaylists.length > 1) {
       final canonical = favoritePlaylists.first;
       final ids = <String>{
@@ -157,21 +163,30 @@ class MusicRepository {
     }
     final signals = <String, MusicIntent>{};
     for (final event in [...local.events, ...cloud.events]) {
-      final key = [event.eventType, event.value, event.videoId, event.createdAt]
-          .join('|');
+      final key = [
+        event.eventType,
+        event.value,
+        event.videoId,
+        event.createdAt,
+      ].join('|');
       signals[key] = event;
     }
     final orderedEvents = signals.values.toList()
-      ..sort((a, b) =>
-          (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+      ..sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
+      );
     return MusicLibrarySnapshot(
       items: items.values.toList(),
       playlists: playlists.values.toList(),
       likedVideoIds: {...local.likedVideoIds, ...cloud.likedVideoIds},
       preferences: [
         ...local.preferences,
-        ...cloud.preferences.where((entry) => !local.preferences
-            .any((value) => value.toLowerCase() == entry.toLowerCase())),
+        ...cloud.preferences.where(
+          (entry) => !local.preferences.any(
+            (value) => value.toLowerCase() == entry.toLowerCase(),
+          ),
+        ),
       ],
       shareIntents: shareRows.values.toList(),
       playedAtByVideoId: playedAt,
@@ -180,6 +195,7 @@ class MusicRepository {
       groups: {
         for (final group in [...local.groups, ...cloud.groups]) group.id: group,
       }.values.toList(),
+      spotifyLink: cloud.spotifyLink ?? local.spotifyLink,
     );
   }
 }

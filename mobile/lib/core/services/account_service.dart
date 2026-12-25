@@ -8,6 +8,27 @@ class AccountService {
   static const apiBaseUrl = String.fromEnvironment('SMRITI_API_BASE_URL');
   static const _storage = FlutterSecureStorage();
 
+  Future<List<Map<String, dynamic>>> loadOwnedCircles() async {
+    final rows = await SupabaseRuntime.client?.rpc('account_deletion_circles');
+    if (rows is! List) return const [];
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> loadCircleMemberships() async {
+    final rows = await SupabaseRuntime.client?.rpc(
+      'account_deletion_memberships',
+    );
+    if (rows is! List) return const [];
+    return rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+  }
+
+  Future<void> transferCircleOwnership(String circleId, String newOwnerId) async {
+    await SupabaseRuntime.client?.rpc(
+      'transfer_family_circle_ownership',
+      params: {'circle_to_transfer': circleId, 'new_owner': newOwnerId},
+    );
+  }
+
   Future<void> deleteCurrentAccount() async {
     final client = SupabaseRuntime.client;
     final token = client?.auth.currentSession?.accessToken;

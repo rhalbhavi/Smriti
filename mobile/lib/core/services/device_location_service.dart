@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 class DeviceCoordinates {
@@ -15,6 +16,27 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
 
   @override
   Future<DeviceCoordinates> currentCoordinates() async {
+    final position = await currentPosition();
+    return DeviceCoordinates(position.latitude, position.longitude);
+  }
+
+  Future<Position> currentPosition() async {
+    if (kIsWeb) {
+      // Calling getCurrentPosition directly from the user's Continue tap lets
+      // the browser show its native site-location permission prompt.
+      try {
+        final position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+            timeLimit: Duration(seconds: 12),
+          ),
+        );
+        return position;
+      } on PermissionDeniedException {
+        throw LocationPermissionDeniedException();
+      }
+    }
+
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
@@ -30,9 +52,11 @@ class GeolocatorDeviceLocationService implements DeviceLocationService {
     }
     final position = await Geolocator.getCurrentPosition(
       locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 12)),
+        accuracy: LocationAccuracy.low,
+        timeLimit: Duration(seconds: 12),
+      ),
     );
-    return DeviceCoordinates(position.latitude, position.longitude);
+    return position;
   }
 }
 

@@ -12,6 +12,7 @@ class UserProfile {
     this.voicePreferences = const {},
     this.accessibilityPreferences = const {},
     this.setupCompleted = false,
+    this.accountMode = 'regular',
     this.updatedAt,
   });
 
@@ -24,6 +25,7 @@ class UserProfile {
   final Map<String, Object?> voicePreferences;
   final Map<String, Object?> accessibilityPreferences;
   final bool setupCompleted;
+  final String accountMode;
   final DateTime? updatedAt;
 
   UserProfile copyWith({
@@ -36,6 +38,7 @@ class UserProfile {
     Map<String, Object?>? voicePreferences,
     Map<String, Object?>? accessibilityPreferences,
     bool? setupCompleted,
+    String? accountMode,
     DateTime? updatedAt,
   }) =>
       UserProfile(
@@ -49,6 +52,7 @@ class UserProfile {
         accessibilityPreferences:
             accessibilityPreferences ?? this.accessibilityPreferences,
         setupCompleted: setupCompleted ?? this.setupCompleted,
+        accountMode: accountMode ?? this.accountMode,
         updatedAt: updatedAt ?? this.updatedAt,
       );
 
@@ -62,6 +66,7 @@ class UserProfile {
         'voice_preferences': voicePreferences,
         'accessibility_preferences': accessibilityPreferences,
         'setup_completed': setupCompleted,
+        'account_mode': accountMode,
         'updated_at': updatedAt?.toIso8601String(),
       };
 
@@ -77,6 +82,7 @@ class UserProfile {
         accessibilityPreferences: Map<String, Object?>.from(
             json['accessibility_preferences'] as Map? ?? {}),
         setupCompleted: json['setup_completed'] as bool? ?? false,
+        accountMode: json['account_mode'] as String? ?? 'regular',
         updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
       );
 }

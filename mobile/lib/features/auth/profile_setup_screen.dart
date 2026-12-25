@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/models/user_profile.dart';
@@ -9,34 +10,60 @@ class ProfileSetupScreen extends StatefulWidget {
     super.key,
     required this.profile,
     required this.onComplete,
+    this.initialLanguage,
   });
 
   final UserProfile profile;
   final ValueChanged<UserProfile> onComplete;
+  final String? initialLanguage;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+  static const _explicitNameWords = <String>{
+    'asshole',
+    'bastard',
+    'bitch',
+    'cock',
+    'cunt',
+    'dick',
+    'fuck',
+    'motherfucker',
+    'porn',
+    'pussy',
+    'shit',
+    'slut',
+    'whore',
+  };
+
   final _name = TextEditingController();
+  final _nameFocus = FocusNode();
   final _repository = ProfileRepository();
-  String _language = 'en';
+  late String _language;
   DateTime? _birthday;
   bool _busy = false;
   String? _error;
 
+  bool get _nameContainsExplicitWord {
+    final words = _name.text.toLowerCase().split(RegExp(r'[^a-z0-9]+'));
+    return words.any(_explicitNameWords.contains);
+  }
+
   @override
   void initState() {
     super.initState();
-    _name.text = widget.profile.displayName;
-    _language = widget.profile.preferredLanguage;
+    _name.text = _normalizeName(widget.profile.displayName);
+    _nameFocus.addListener(_trimTrailingSpacesWhenUnfocused);
+    _language = widget.initialLanguage ?? widget.profile.preferredLanguage;
     _birthday = widget.profile.birthday;
   }
 
   @override
   void dispose() {
     _name.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
@@ -84,40 +111,132 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   const Text(
                       'These details help Smriti feel familiar. Birthday is optional.'),
                   const SizedBox(height: 20),
-                  TextField(
-                    controller: _name,
-                    enabled: !_busy,
-                    textCapitalization: TextCapitalization.words,
-                    autofillHints: const [AutofillHints.name],
-                    decoration: const InputDecoration(
-                        labelText: 'Name I like to be called',
-                        border: OutlineInputBorder()),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: AppStrings.supportedLocales
-                            .any((item) => item.languageCode == _language)
-                        ? _language
-                        : 'en',
-                    decoration: const InputDecoration(
-                        labelText: 'Language', border: OutlineInputBorder()),
-                    items: [
-                      for (final item in AppStrings.supportedLocales)
-                        DropdownMenuItem(
-                            value: item.languageCode,
-                            child: Text(item.languageCode.toUpperCase())),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 104,
+                        child: Text(
+                          'Name:',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          controller: _name,
+                          focusNode: _nameFocus,
+                          enabled: !_busy,
+                          textCapitalization: TextCapitalization.words,
+                          inputFormatters: [
+                            TextInputFormatter.withFunction((_, newValue) {
+                              final updatedText =
+                                  _normalizeName(newValue.text);
+                              if (updatedText == newValue.text) {
+                                return newValue;
+                              }
+
+                              int adjustedOffset(int offset) {
+                                if (offset < 0) return offset;
+                                final safeOffset =
+                                    offset.clamp(0, newValue.text.length).toInt();
+                                return _normalizeName(
+                                  newValue.text.substring(0, safeOffset),
+                                ).length;
+                              }
+
+                              return newValue.copyWith(
+                                text: updatedText,
+                                selection: TextSelection(
+                                  baseOffset: adjustedOffset(
+                                      newValue.selection.baseOffset),
+                                  extentOffset: adjustedOffset(
+                                      newValue.selection.extentOffset),
+                                  affinity: newValue.selection.affinity,
+                                  isDirectional:
+                                      newValue.selection.isDirectional,
+                                ),
+                                composing: TextRange.empty,
+                              );
+                            }),
+                          ],
+                          onChanged: (_) => setState(() {}),
+                          autofillHints: const [AutofillHints.name],
+                          decoration: const InputDecoration(
+                            hintText: 'What I like to be called',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
                     ],
-                    onChanged: _busy
-                        ? null
-                        : (value) => setState(() => _language = value ?? 'en'),
+                  ),
+                  if (_nameContainsExplicitWord)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 104, top: 6),
+                      child: Text(
+                        'Please choose a different name.',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 104,
+                        child: Text(
+                          'Language:',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          initialValue: AppStrings.supportedLocales
+                                  .any((item) => item.languageCode == _language)
+                              ? _language
+                              : 'en',
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final item in AppStrings.languageOptions)
+                              DropdownMenuItem(
+                                value: item.locale.languageCode,
+                                child: Text(
+                                  '${item.nativeName} (${item.englishName})',
+                                ),
+                              ),
+                          ],
+                          onChanged: _busy
+                              ? null
+                              : (value) =>
+                                  setState(() => _language = value ?? 'en'),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _chooseBirthday,
-                    icon: const Icon(Icons.cake_outlined),
-                    label: Text(_birthday == null
-                        ? 'Add birthday (optional)'
-                        : 'Birthday: ${_birthday!.day}/${_birthday!.month}/${_birthday!.year}'),
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 104,
+                        child: Text(
+                          'Birthday:',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _chooseBirthday,
+                          icon: const Icon(Icons.cake_outlined),
+                          label: Text(
+                            _birthday == null
+                                ? 'Add (optional)'
+                                : '${_birthday!.day}/${_birthday!.month}/${_birthday!.year}',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
@@ -127,7 +246,29 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   ],
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: _busy ? null : () => _finish(),
+                    onPressed: _busy ||
+                            _name.text.trim().isEmpty ||
+                            _nameContainsExplicitWord
+                        ? null
+                        : () => _finish(),
+                    style: ButtonStyle(
+                      backgroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.disabled)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.45)
+                            : null,
+                      ),
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.disabled)
+                            ? Theme.of(context)
+                                .colorScheme
+                                .onPrimary
+                                .withValues(alpha: 0.65)
+                            : null,
+                      ),
+                    ),
                     child: _busy
                         ? const SizedBox(
                             width: 20,
@@ -135,8 +276,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('Continue to Home'),
                   ),
+                  const SizedBox(height: 4),
                   TextButton(
                     onPressed: _busy ? null : () => _finish(skip: true),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 56),
+                      shape: const StadiumBorder(),
+                    ),
                     child: const Text('Skip for now'),
                   ),
                 ],
@@ -154,5 +300,31 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       lastDate: DateTime.now(),
     );
     if (picked != null) setState(() => _birthday = picked);
+  }
+
+  String _normalizeName(String value) {
+    final lettersAndSpaces = value.replaceAll(
+      RegExp(r'[^\p{L} ]', unicode: true),
+      '',
+    );
+    final withoutLeadingSpaces = lettersAndSpaces.replaceFirst(
+      RegExp(r'^ +'),
+      '',
+    );
+    if (withoutLeadingSpaces.isEmpty) return withoutLeadingSpaces;
+    final firstRune = withoutLeadingSpaces.runes.first;
+    final first = String.fromCharCode(firstRune);
+    return '${first.toUpperCase()}${withoutLeadingSpaces.substring(first.length)}';
+  }
+
+  void _trimTrailingSpacesWhenUnfocused() {
+    if (_nameFocus.hasFocus) return;
+    final trimmed = _name.text.replaceFirst(RegExp(r' +$'), '');
+    if (trimmed == _name.text) return;
+    _name.value = TextEditingValue(
+      text: trimmed,
+      selection: TextSelection.collapsed(offset: trimmed.length),
+    );
+    if (mounted) setState(() {});
   }
 }

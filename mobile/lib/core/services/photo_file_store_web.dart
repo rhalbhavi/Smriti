@@ -34,13 +34,19 @@ Future<JSAny?> _awaitRequest(web.IDBRequest request) {
   return completer.future;
 }
 
-Future<String?> saveLocalPhoto(String id, Uint8List bytes) async {
+Future<String?> saveLocalPhoto(
+  String id,
+  Uint8List bytes, {
+  String extension = 'jpg',
+}) async {
   try {
     final database = await _openDatabase();
-    final store =
-        database.transaction('photos'.toJS, 'readwrite').objectStore('photos');
-    await _awaitRequest(store.put(bytes.toJS, id.toJS));
-    return 'indexeddb:$id';
+    final store = database
+        .transaction('photos'.toJS, 'readwrite')
+        .objectStore('photos');
+    final key = '$id.$extension';
+    await _awaitRequest(store.put(bytes.toJS, key.toJS));
+    return 'indexeddb:$key';
   } catch (_) {
     return null;
   }
@@ -50,10 +56,12 @@ Future<Uint8List?> readLocalPhoto(String? path) async {
   if (path == null || !path.startsWith('indexeddb:')) return null;
   try {
     final database = await _openDatabase();
-    final result = await _awaitRequest(database
-        .transaction('photos'.toJS, 'readonly')
-        .objectStore('photos')
-        .get(path.substring('indexeddb:'.length).toJS));
+    final result = await _awaitRequest(
+      database
+          .transaction('photos'.toJS, 'readonly')
+          .objectStore('photos')
+          .get(path.substring('indexeddb:'.length).toJS),
+    );
     if (result == null) return null;
     return (result as JSUint8Array).toDart;
   } catch (_) {
@@ -65,9 +73,11 @@ Future<void> deleteLocalPhoto(String? path) async {
   if (path == null || !path.startsWith('indexeddb:')) return;
   try {
     final database = await _openDatabase();
-    await _awaitRequest(database
-        .transaction('photos'.toJS, 'readwrite')
-        .objectStore('photos')
-        .delete(path.substring('indexeddb:'.length).toJS));
+    await _awaitRequest(
+      database
+          .transaction('photos'.toJS, 'readwrite')
+          .objectStore('photos')
+          .delete(path.substring('indexeddb:'.length).toJS),
+    );
   } catch (_) {}
 }

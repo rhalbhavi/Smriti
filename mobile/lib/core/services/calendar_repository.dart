@@ -9,7 +9,7 @@ import '../models/calendar_event.dart';
 
 class CalendarRepository {
   CalendarRepository({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
   static const _uuid = Uuid();
   final FlutterSecureStorage _storage;
   final Map<String, String> _fallback = {};
@@ -23,8 +23,9 @@ class CalendarRepository {
   Future<List<CalendarEvent>> load() async {
     final deleted = await _readDeleted();
     conflicts = await _readConflicts();
-    final local =
-        (await _read()).where((item) => !deleted.contains(item.id)).toList();
+    final local = (await _read())
+        .where((item) => !deleted.contains(item.id))
+        .toList();
     final client = _client;
     final user = client?.auth.currentUser;
     if (client == null || user == null) return local;
@@ -37,7 +38,7 @@ class CalendarRepository {
         for (final row in rows)
           row['id'] as String:
               DateTime.tryParse(row['updated_at'] as String? ?? '') ??
-                  DateTime(0),
+              DateTime(0),
       };
       final foundConflicts = <String, CalendarEventConflict>{
         for (final item in await _readConflicts()) item.id: item,
@@ -66,8 +67,9 @@ class CalendarRepository {
           );
         }
         if (old == null ||
-            (remote.updatedAt ?? DateTime(0))
-                .isAfter(old.updatedAt ?? DateTime(0))) {
+            (remote.updatedAt ?? DateTime(0)).isAfter(
+              old.updatedAt ?? DateTime(0),
+            )) {
           merged[remote.id] = remote;
         }
       }
@@ -104,14 +106,18 @@ class CalendarRepository {
   Future<void> save(List<CalendarEvent> events) async {
     final previous = await _read();
     final deleted = await _readDeleted();
-    deleted.addAll(previous
-        .map((item) => item.id)
-        .where((id) => !events.any((item) => item.id == id)));
+    deleted.addAll(
+      previous
+          .map((item) => item.id)
+          .where((id) => !events.any((item) => item.id == id)),
+    );
     final now = DateTime.now().toUtc();
     final local = [
       for (final event in events)
         event.copyWithIdAndUpdated(
-            id: event.id.isEmpty ? _uuid.v4() : event.id, updatedAt: now),
+          id: event.id.isEmpty ? _uuid.v4() : event.id,
+          updatedAt: now,
+        ),
     ];
     await _write(local);
     await _writeDeleted(deleted);
@@ -136,17 +142,19 @@ class CalendarRepository {
     if (_client?.auth.currentUser == null) return;
     String? raw;
     try {
-      raw = await _storage.read(key: 'smriti.calendar.v1.local') ??
+      raw =
+          await _storage.read(key: 'smriti.calendar.v1.local') ??
           _fallback['smriti.calendar.v1.local'];
     } catch (_) {
       raw = _fallback['smriti.calendar.v1.local'];
     }
-    if (raw == null) return;
+    if (raw == null || raw.isEmpty) return;
     try {
       final guest = (jsonDecode(raw) as List)
           .whereType<Map>()
           .map(
-              (item) => CalendarEvent.fromJson(Map<String, Object?>.from(item)))
+            (item) => CalendarEvent.fromJson(Map<String, Object?>.from(item)),
+          )
           .toList();
       final account = await load();
       final merged = <String, CalendarEvent>{
@@ -155,7 +163,7 @@ class CalendarRepository {
       };
       await save(merged.values.toList());
     } catch (_) {
-      // Leave guest storage untouched if a safe migration is not possible.
+      // Guest data stays local if the account copy cannot be created.
     }
   }
 
@@ -185,8 +193,10 @@ class CalendarRepository {
     try {
       return (jsonDecode(raw) as List)
           .whereType<Map>()
-          .map((item) =>
-              CalendarEventConflict.fromJson(Map<String, Object?>.from(item)))
+          .map(
+            (item) =>
+                CalendarEventConflict.fromJson(Map<String, Object?>.from(item)),
+          )
           .toList();
     } catch (_) {
       return [];
@@ -230,7 +240,8 @@ class CalendarRepository {
       return (jsonDecode(raw) as List)
           .whereType<Map>()
           .map(
-              (item) => CalendarEvent.fromJson(Map<String, Object?>.from(item)))
+            (item) => CalendarEvent.fromJson(Map<String, Object?>.from(item)),
+          )
           .toList();
     } catch (_) {
       return [];
@@ -247,14 +258,15 @@ class CalendarRepository {
 }
 
 extension on CalendarEvent {
-  CalendarEvent copyWithIdAndUpdated(
-          {required String id, required DateTime updatedAt}) =>
-      CalendarEvent(
-        id: id,
-        title: title,
-        startsAt: startsAt,
-        endsAt: endsAt,
-        note: note,
-        updatedAt: updatedAt,
-      );
+  CalendarEvent copyWithIdAndUpdated({
+    required String id,
+    required DateTime updatedAt,
+  }) => CalendarEvent(
+    id: id,
+    title: title,
+    startsAt: startsAt,
+    endsAt: endsAt,
+    note: note,
+    updatedAt: updatedAt,
+  );
 }

@@ -11,9 +11,10 @@ import '../../core/services/auth_service.dart';
 import '../../core/services/profile_repository.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, this.onSignInTap, this.onNameChanged});
+  const AccountScreen({super.key, this.onSignInTap, this.onNameChanged, this.startDeletion = false});
   final VoidCallback? onSignInTap;
   final ValueChanged<String>? onNameChanged;
+  final bool startDeletion;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -46,6 +47,11 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     });
     _load();
+    if (widget.startDeletion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_deleteAccount());
+      });
+    }
   }
 
   @override
@@ -73,8 +79,10 @@ class _AccountScreenState extends State<AccountScreen> {
         });
       } catch (_) {
         if (mounted) {
-          setState(() => _message =
-              'Could not load account details. Check the profile migration and connection.');
+          setState(
+            () => _message =
+                'Could not load account details. Check the profile migration and connection.',
+          );
         }
       }
     }
@@ -100,7 +108,8 @@ class _AccountScreenState extends State<AccountScreen> {
       widget.onNameChanged?.call(saved.displayName);
     } catch (_) {
       setState(
-          () => _message = 'Could not save the profile. Please try again.');
+        () => _message = 'Could not save the profile. Please try again.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -120,8 +129,9 @@ class _AccountScreenState extends State<AccountScreen> {
       _message = null;
     });
     try {
-      final extension =
-          image.name.contains('.') ? image.name.split('.').last : 'jpg';
+      final extension = image.name.contains('.')
+          ? image.name.split('.').last
+          : 'jpg';
       final mime = switch (extension.toLowerCase()) {
         'png' => 'image/png',
         'webp' => 'image/webp',
@@ -144,8 +154,10 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _message =
-            'Could not upload the profile picture. Check Storage setup and try again.');
+        setState(
+          () => _message =
+              'Could not upload the profile picture. Check Storage setup and try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -160,15 +172,19 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       await _auth.linkProvider(provider);
       if (mounted) {
-        setState(() => _message =
-            'Finish verification in the browser to link this sign-in method.');
+        setState(
+          () => _message =
+              'Finish verification in the browser to link this sign-in method.',
+        );
       }
     } on AuthException catch (error) {
       if (mounted) setState(() => _message = error.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _message =
-            'Could not start account linking. Check that manual identity linking is enabled in Supabase.');
+        setState(
+          () => _message =
+              'Could not start account linking. Check that manual identity linking is enabled in Supabase.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -177,8 +193,10 @@ class _AccountScreenState extends State<AccountScreen> {
 
   Future<void> _unlink(UserIdentity identity) async {
     if (_identities.length <= 1) {
-      setState(() => _message =
-          'Keep at least one sign-in method linked to your account.');
+      setState(
+        () => _message =
+            'Keep at least one sign-in method linked to your account.',
+      );
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -186,14 +204,17 @@ class _AccountScreenState extends State<AccountScreen> {
       builder: (context) => AlertDialog(
         title: Text('Unlink ${identity.provider}?'),
         content: const Text(
-            'You will no longer be able to sign in using this method.'),
+          'You will no longer be able to sign in using this method.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Unlink')),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Unlink'),
+          ),
         ],
       ),
     );
@@ -226,8 +247,10 @@ class _AccountScreenState extends State<AccountScreen> {
     });
     try {
       await _auth.addRecoveryEmail(email);
-      setState(() => _message =
-          'Check your email and complete verification. It will appear as a linked sign-in method after Supabase confirms it.');
+      setState(
+        () => _message =
+            'Check your email and complete verification. It will appear as a linked sign-in method after Supabase confirms it.',
+      );
     } on AuthException catch (error) {
       setState(() => _message = error.message);
     } finally {
@@ -246,20 +269,28 @@ class _AccountScreenState extends State<AccountScreen> {
           controller: phone,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(
-              labelText: 'New phone number in international format',
-              hintText: '+919876543210'),
+            labelText: 'New phone number in international format',
+            hintText: '+919876543210',
+          ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
-              onPressed: () => Navigator.pop(context, phone.text.trim()),
-              child: const Text('Send code')),
+            onPressed: () => Navigator.pop(context, phone.text.trim()),
+            child: const Text('Send code'),
+          ),
         ],
       ),
     );
-    if (newPhone == null || newPhone.isEmpty) return;
+    if (newPhone == null || newPhone.isEmpty) {
+      phone.dispose();
+      code.dispose();
+      return;
+    }
+    if (mounted) setState(() => _busy = true);
     try {
       final normalizedPhone = AuthService.normalizeInternationalPhone(newPhone);
       await _auth.requestPhoneChange(normalizedPhone);
@@ -277,11 +308,13 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(context, code.text),
-                child: const Text('Verify')),
+              onPressed: () => Navigator.pop(context, code.text),
+              child: const Text('Verify'),
+            ),
           ],
         ),
       );
@@ -289,10 +322,20 @@ class _AccountScreenState extends State<AccountScreen> {
       await _auth.verifyPhoneChange(normalizedPhone, token);
       setState(() => _message = 'Phone number updated.');
     } on AuthException catch (error) {
-      setState(() => _message = error.message);
+      if (mounted) {
+        setState(() => _message = AuthService.friendlyError(error.message));
+      }
     } catch (_) {
-      setState(() =>
-          _message = 'Could not update the phone number. Please try again.');
+      if (mounted) {
+        setState(
+          () =>
+              _message = 'Could not update the phone number. Please try again.',
+        );
+      }
+    } finally {
+      phone.dispose();
+      code.dispose();
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -312,42 +355,160 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _deleteAccount() async {
+    List<Map<String, dynamic>> ownedCircles = const [];
+    List<Map<String, dynamic>> circleMemberships = const [];
+    try {
+      final results = await Future.wait([
+        _account.loadOwnedCircles(),
+        _account.loadCircleMemberships(),
+      ]);
+      ownedCircles = results[0];
+      circleMemberships = results[1];
+    } catch (_) {
+      if (mounted) {
+        setState(() => _message =
+            'Could not check Circle ownership. Check your connection and try again before deleting your account.');
+      }
+      return;
+    }
+    if (!mounted) return;
+    if (ownedCircles.isNotEmpty) {
+      final transferFirst = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Your Circles'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Deleting your account also deletes each Circle you own and ends its caregiver connections. You can transfer ownership to a current member first.',
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: ownedCircles.map((circle) {
+                      final circleId = circle['circle_id'] as String?;
+                      final memberId = circle['member_id'] as String?;
+                      final memberName = (circle['member_name'] as String?)
+                              ?.trim()
+                              .isNotEmpty ==
+                          true
+                          ? (circle['member_name'] as String).trim()
+                          : 'Circle member';
+                      final circleName = circle['circle_name'] as String? ?? 'Circle';
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(circleName),
+                        subtitle: Text(memberId == null
+                            ? 'No other member can take ownership.'
+                            : 'Transfer ownership to $memberName'),
+                        trailing: memberId == null || circleId == null
+                            ? null
+                            : TextButton(
+                                onPressed: () async {
+                                  try {
+                                    await _account.transferCircleOwnership(
+                                      circleId,
+                                      memberId,
+                                    );
+                                    setDialogState(() => ownedCircles = ownedCircles
+                                        .where((item) => item['circle_id'] != circleId)
+                                        .toList());
+                                  } on Object {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Circle ownership could not be transferred.'),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                                child: const Text('Transfer'),
+                              ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton.tonal(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Continue'),
+            ),
+          ],
+          ),
+        ),
+      );
+      if (transferFirst != true) return;
+      if (!mounted) return;
+    }
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) {
         final input = TextEditingController();
-        return StatefulBuilder(builder: (context, setDialogState) {
-          return AlertDialog(
-            title: const Text('Delete Smriti account?'),
-            content: Column(
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('Delete Smriti account?'),
+              content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                      'This permanently deletes the account and cloud data. Guest data stored separately on this device is not included.'),
+                    'This permanently deletes the account and its cloud data.',
+                  ),
+                  if (ownedCircles.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Any Circle you still own will also be deleted, and its caregiver connections will end. Members keep their own Smriti accounts and private data.',
+                    ),
+                  ],
+                  if (circleMemberships.any((circle) => circle['is_owner'] != true)) ...[
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Your other Circle memberships and caregiver connections will end. Other members keep their own accounts and private data.',
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   TextField(
                     controller: input,
                     onChanged: (_) => setDialogState(() {}),
                     decoration: const InputDecoration(
-                        labelText: 'Type DELETE to confirm'),
+                      labelText: 'Type DELETE to confirm',
+                    ),
                   ),
-                ]),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel')),
-              FilledButton(
-                onPressed: input.text == 'DELETE'
-                    ? () => Navigator.pop(context, true)
-                    : null,
-                style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(context).colorScheme.error),
-                child: const Text('Delete account'),
+                ],
               ),
-            ],
-          );
-        });
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: input.text == 'DELETE'
+                      ? () => Navigator.pop(context, true)
+                      : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  child: const Text('Delete account'),
+                ),
+              ],
+            );
+          },
+        );
       },
     );
     if (confirm != true) return;
@@ -376,11 +537,13 @@ class _AccountScreenState extends State<AccountScreen> {
           content: Text(message),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(action)),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action),
+            ),
           ],
         ),
       );
@@ -390,186 +553,232 @@ class _AccountScreenState extends State<AccountScreen> {
     final user = _user;
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (user == null) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        Text('Account', style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 16),
-        const Card(
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+        children: [
+          Text('Account', style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 16),
+          const Card(
             child: ListTile(
-          leading: Icon(Icons.phone_android_outlined),
-          title: Text('Guest mode'),
-          subtitle: Text(
-              'Your supported information stays on this device and does not sync across devices.'),
-        )),
-        if (widget.onSignInTap != null)
-          FilledButton.icon(
-            onPressed: widget.onSignInTap,
-            icon: const Icon(Icons.login),
-            label: const Text('Create an account or sign in'),
+              leading: Icon(Icons.lock_outline),
+              title: Text('Sign in required'),
+              subtitle: Text('Sign in to view your account details.'),
+            ),
           ),
-      ]);
+        ],
+      );
     }
 
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('Account', style: Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height: 12),
-      Card(
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+      children: [
+        Text('Account', style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 12),
+        Card(
           child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(children: [
-          CircleAvatar(
-            radius: 42,
-            backgroundImage:
-                _avatarUrl == null ? null : NetworkImage(_avatarUrl!),
-            child: _avatarUrl == null
-                ? const Icon(Icons.person_outline, size: 42)
-                : null,
-          ),
-          TextButton.icon(
-            onPressed: _busy ? null : _pickAvatar,
-            icon: const Icon(Icons.photo_camera_outlined),
-            label: const Text('Change profile picture'),
-          ),
-          TextField(
-              controller: _name,
-              enabled: !_busy,
-              textCapitalization: TextCapitalization.words,
-              decoration:
-                  const InputDecoration(labelText: 'Name I like to be called')),
-          const SizedBox(height: 10),
-          Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonal(
-                  onPressed: _busy ? null : _saveProfile,
-                  child: const Text('Save profile'))),
-        ]),
-      )),
-      Card(
-          child: Column(children: [
-        ListTile(
-          leading: const Icon(Icons.phone_outlined),
-          title: Text(user.phone?.isNotEmpty == true
-              ? user.phone!
-              : 'Phone number not linked'),
-          subtitle: Text(user.phoneConfirmedAt == null
-              ? 'Phone sign-in is not verified yet'
-              : 'Verified phone sign-in'),
-          trailing: TextButton(
-              onPressed: _busy ? null : _changePhone,
-              child: const Text('Change')),
-        ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _email,
-            enabled: !_busy,
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-            decoration: InputDecoration(
-              labelText: 'Recovery email (optional)',
-              helperText: user.emailConfirmedAt == null && user.email != null
-                  ? 'Email not verified yet'
-                  : 'Email must be verified by Supabase before recovery.',
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                CircleAvatar(
+                  radius: 42,
+                  backgroundImage: _avatarUrl == null
+                      ? null
+                      : NetworkImage(_avatarUrl!),
+                  child: _avatarUrl == null
+                      ? const Icon(Icons.person_outline, size: 42)
+                      : null,
+                ),
+                TextButton.icon(
+                  onPressed: _busy ? null : _pickAvatar,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('Change profile picture'),
+                ),
+                TextField(
+                  controller: _name,
+                  enabled: !_busy,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Name I like to be called',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonal(
+                    onPressed: _busy ? null : _saveProfile,
+                    child: const Text('Save profile'),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton(
-                  onPressed: _busy ? null : _saveRecoveryEmail,
-                  child: const Text('Add or update email')),
-            )),
-      ])),
-      const SizedBox(height: 8),
-      Text('Linked sign-in methods',
-          style: Theme.of(context).textTheme.titleLarge),
-      Card(
-          child: Column(children: [
-        for (final identity in _identities)
-          ListTile(
-            leading: Icon(identity.provider == 'apple'
-                ? Icons.apple
-                : Icons.verified_user_outlined),
-            title: Text(identity.provider[0].toUpperCase() +
-                identity.provider.substring(1)),
-            subtitle: Text(identity.identityData?['email']?.toString() ??
-                identity.identityData?['phone']?.toString() ??
-                'Verified with this account'),
-            trailing: _identities.length > 1
-                ? IconButton(
-                    tooltip: 'Unlink ${identity.provider}',
-                    onPressed: _busy ? null : () => _unlink(identity),
-                    icon: const Icon(Icons.link_off))
-                : const Icon(Icons.check_circle_outline),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.phone_outlined),
+                title: Text(
+                  user.phone?.isNotEmpty == true
+                      ? user.phone!
+                      : 'Phone number not linked',
+                ),
+                subtitle: Text(
+                  user.phoneConfirmedAt == null
+                      ? 'Phone number is not verified yet'
+                      : 'Verified phone number',
+                ),
+                trailing: TextButton(
+                  onPressed: _busy ? null : _changePhone,
+                  child: const Text('Change phone number'),
+                ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: _email,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  decoration: InputDecoration(
+                    labelText: 'Recovery email (optional)',
+                    helperText:
+                        user.emailConfirmedAt == null && user.email != null
+                        ? 'Email not verified yet'
+                        : 'Email must be verified by Supabase before recovery.',
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton(
+                    onPressed: _busy ? null : _saveRecoveryEmail,
+                    child: const Text('Add or update email'),
+                  ),
+                ),
+              ),
+            ],
           ),
-        if (_identities.isEmpty)
-          const ListTile(
-              title: Text('Phone OTP'),
-              subtitle: Text('Verified sign-in method')),
-        ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('Link Google'),
-          onTap: _busy ? null : () => _linkProvider(OAuthProvider.google),
         ),
-        ListTile(
-          leading: const Icon(Icons.apple),
-          title: const Text('Link Apple'),
-          onTap: _busy ? null : () => _linkProvider(OAuthProvider.apple),
+        const SizedBox(height: 8),
+        Text(
+          'Linked sign-in methods',
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-      ])),
-      Card(
-          child: Column(children: [
-        const ListTile(
-          leading: Icon(Icons.devices_outlined),
-          title: Text('Devices and sessions'),
-          subtitle: Text(
-              'This device is signed in. Supabase does not provide device names here; you can revoke other sessions.'),
+        Card(
+          child: Column(
+            children: [
+              for (final identity in _identities)
+                ListTile(
+                  leading: Icon(
+                    identity.provider == 'apple'
+                        ? Icons.apple
+                        : Icons.verified_user_outlined,
+                  ),
+                  title: Text(
+                    identity.provider[0].toUpperCase() +
+                        identity.provider.substring(1),
+                  ),
+                  subtitle: Text(
+                    identity.identityData?['email']?.toString() ??
+                        identity.identityData?['phone']?.toString() ??
+                        'Verified with this account',
+                  ),
+                  trailing: _identities.length > 1
+                      ? IconButton(
+                          tooltip: 'Unlink ${identity.provider}',
+                          onPressed: _busy ? null : () => _unlink(identity),
+                          icon: const Icon(Icons.link_off),
+                        )
+                      : const Icon(Icons.check_circle_outline),
+                ),
+              if (_identities.isEmpty)
+                const ListTile(
+                  title: Text('Phone OTP'),
+                  subtitle: Text('Verified sign-in method'),
+                ),
+              ListTile(
+                leading: const Icon(Icons.account_circle_outlined),
+                title: const Text('Link Google'),
+                onTap: _busy ? null : () => _linkProvider(OAuthProvider.google),
+              ),
+              ListTile(
+                leading: const Icon(Icons.apple),
+                title: const Text('Link Apple'),
+                onTap: _busy ? null : () => _linkProvider(OAuthProvider.apple),
+              ),
+            ],
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.logout),
-          title: const Text('Sign out other devices'),
-          onTap: _busy ? null : _signOutOthers,
+        Card(
+          child: Column(
+            children: [
+              const ListTile(
+                leading: Icon(Icons.devices_outlined),
+                title: Text('Devices and sessions'),
+                subtitle: Text(
+                  'This device is signed in. Supabase does not provide device names here; you can revoke other sessions.',
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sign out other devices'),
+                onTap: _busy ? null : _signOutOthers,
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout_outlined),
+                title: const Text('Sign out on this device'),
+                subtitle: const Text('Other devices stay signed in.'),
+                onTap: _busy
+                    ? null
+                    : () => _client!.auth.signOut(scope: SignOutScope.local),
+              ),
+            ],
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.logout_outlined),
-          title: const Text('Sign out on this device'),
-          subtitle: const Text('Other devices stay signed in.'),
-          onTap: _busy
-              ? null
-              : () => _client!.auth.signOut(scope: SignOutScope.local),
+        Card(
+          child: Column(
+            children: [
+              const ListTile(
+                leading: Icon(Icons.sync_outlined),
+                title: Text('Sync status'),
+                subtitle: Text(
+                  'Reminders, medication schedules, and music use account-scoped cloud storage when their migrations are installed. Other sections remain device-local unless their cloud feature is connected.',
+                ),
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: const Text('Delete Smriti account'),
+                subtitle: const Text(
+                  'Permanently delete the cloud account and associated data.',
+                ),
+                onTap: _busy ? null : _deleteAccount,
+              ),
+            ],
+          ),
         ),
-      ])),
-      Card(
-          child: Column(children: [
-        const ListTile(
-          leading: Icon(Icons.sync_outlined),
-          title: Text('Sync status'),
-          subtitle: Text(
-              'Reminders, medication schedules, and music use account-scoped cloud storage when their migrations are installed. Other sections remain device-local unless their cloud feature is connected.'),
-        ),
-        ListTile(
-          leading: Icon(Icons.delete_forever_outlined,
-              color: Theme.of(context).colorScheme.error),
-          title: const Text('Delete Smriti account'),
-          subtitle: const Text(
-              'Permanently delete the cloud account and associated data.'),
-          onTap: _busy ? null : _deleteAccount,
-        ),
-      ])),
-      if (_message != null)
-        Semantics(
+        if (_message != null)
+          Semantics(
             liveRegion: true,
             child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(_message!))),
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(_message!),
+            ),
+          ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text(
             'Phone sign-in and OAuth providers must be enabled in the connected Supabase project. Email addresses are only used after you choose to add one.',
-            textAlign: TextAlign.center),
-      ),
-    ]);
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
+    );
   }
 }

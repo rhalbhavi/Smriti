@@ -1,13 +1,17 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/audio/offline_tts_player.dart';
 import '../../core/models/chat_thread.dart';
 import '../../core/models/gentle_recall.dart';
 import '../../core/services/gentle_recall_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/seasonal_assets.dart';
 import '../../shared/widgets/chat_prompt_section.dart';
 import '../../shared/widgets/gentle_recall_card.dart';
 
@@ -27,6 +31,14 @@ class TalkScreen extends StatefulWidget {
     this.currentRecallContext,
     this.onClearRecallContext,
     this.onMusicIntent,
+    this.onAssistantQuery,
+    this.speechRate = 0.5,
+    this.suggestions = const [
+      'Create a reminder',
+      'Plan an activity for me',
+      'Add a medication',
+      'Play my favorite songs',
+    ],
   });
 
   final String userName;
@@ -42,6 +54,10 @@ class TalkScreen extends StatefulWidget {
   final GentleRecallContext? currentRecallContext;
   final VoidCallback? onClearRecallContext;
   final ValueChanged<String>? onMusicIntent;
+  final Future<String?> Function(String text, List<(bool, String)> history)?
+  onAssistantQuery;
+  final double speechRate;
+  final List<String> suggestions;
 
   @override
   State<TalkScreen> createState() => _TalkScreenState();
@@ -70,6 +86,7 @@ class _TalkScreenState extends State<TalkScreen>
       widget.recallService ?? GentleRecallService();
   late final bool _ownsTts;
   String? _speakingMessageId;
+  final Set<String> _liveAssistantMessageIds = {};
 
   List<ChatThread> get _threads => widget.threads ?? _localThreads;
 
@@ -118,7 +135,7 @@ class _TalkScreenState extends State<TalkScreen>
     _tts.setHandlers(
       onComplete: _clearSpeaking,
       onCancel: _clearSpeaking,
-      onError: _clearSpeaking,
+      onError: _handleSpeechError,
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -126,6 +143,17 @@ class _TalkScreenState extends State<TalkScreen>
         _focusNode.requestFocus();
       }
     });
+  }
+
+  void _handleSpeechError() {
+    _clearSpeaking();
+    final tts = _tts;
+    final message = tts is OfflineTtsPlayer ? tts.lastError : null;
+    if (message != null && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   void _clearSpeaking() {
@@ -180,14 +208,17 @@ class _TalkScreenState extends State<TalkScreen>
     if (!mounted) return;
     final localeCode = Localizations.maybeLocaleOf(context)?.languageCode;
     setState(() => _speakingMessageId = messageId);
-    if (localeCode != null) {
-      if (kIsWeb) {
-        // Invoke browser speech immediately from the tap handler. Awaiting a
-        // platform language call first can lose the browser's activation.
+    if (kIsWeb) {
+      // Keep browser speech invocation synchronous inside the tap handler.
+      if (localeCode != null) {
         unawaited(_tts.setLanguage(localeCode));
-      } else {
+      }
+      unawaited(_tts.setSpeechRate(widget.speechRate));
+    } else {
+      if (localeCode != null) {
         await _tts.setLanguage(localeCode);
       }
+      await _tts.setSpeechRate(widget.speechRate);
     }
     if (!mounted || _speakingMessageId != messageId) return;
     await _tts.speak(text);
@@ -227,7 +258,7 @@ class _TalkScreenState extends State<TalkScreen>
     widget.onThreadsChanged?.call(_threads);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     setState(() {
@@ -241,7 +272,8 @@ class _TalkScreenState extends State<TalkScreen>
         _setActiveThreadId(thread.id);
       }
       thread.messages.add(ChatMessage(isUser: true, text: text));
-      final recalledReply = _gentleRecallService.replyAboutSavedStories(
+      final recalledReply =
+          _gentleRecallService.replyAboutSavedStories(
             text,
             widget.currentRecallContext?.savedStories ?? widget.recallStories,
           ) ??
@@ -249,16 +281,62 @@ class _TalkScreenState extends State<TalkScreen>
             text,
             widget.currentRecallContext,
           );
-      thread.messages.add(ChatMessage(
-        isUser: false,
-        text: recalledReply ??
-            'Conversation responses will be connected in the AI companion phase.',
-      ));
+      final localReply = recalledReply;
+      thread.messages.add(
+        ChatMessage(isUser: false, text: localReply ?? '.....'),
+      );
       _controller.clear();
       thread.updatedAt = DateTime.now();
     });
+    final targetThread = _activeThread!;
+    final assistantIndex = targetThread.messages.length - 1;
+    _liveAssistantMessageIds.add('${targetThread.id}:$assistantIndex');
+    final history = targetThread.messages
+        .take(assistantIndex - 1)
+        .map((message) => (message.isUser, message.text))
+        .toList();
     _focusNode.requestFocus();
     widget.onMusicIntent?.call(text);
+    widget.onThreadsChanged?.call(_threads);
+    final recalledReply =
+        _gentleRecallService.replyAboutSavedStories(
+          text,
+          widget.currentRecallContext?.savedStories ?? widget.recallStories,
+        ) ??
+        _gentleRecallService.replyAboutContextDetails(
+          text,
+          widget.currentRecallContext,
+        );
+    if (recalledReply != null || widget.onAssistantQuery == null) {
+      final reply =
+          recalledReply ??
+          'The on-device assistant is unavailable right now. Supported questions from saved Smriti information can still be answered.';
+      _replaceAssistantReply(targetThread, assistantIndex, reply);
+      return;
+    }
+    try {
+      final reply = await widget.onAssistantQuery!(text, history);
+      _replaceAssistantReply(
+        targetThread,
+        assistantIndex,
+        reply ??
+            'The on-device assistant is unavailable right now. Supported questions from saved Smriti information can still be answered.',
+      );
+    } catch (_) {
+      _replaceAssistantReply(
+        targetThread,
+        assistantIndex,
+        'The on-device assistant could not complete that reply. Please try again.',
+      );
+    }
+  }
+
+  void _replaceAssistantReply(ChatThread thread, int index, String text) {
+    if (index >= thread.messages.length) return;
+    setState(() {
+      thread.messages[index] = ChatMessage(isUser: false, text: text);
+      thread.updatedAt = DateTime.now();
+    });
     widget.onThreadsChanged?.call(_threads);
   }
 
@@ -276,23 +354,22 @@ class _TalkScreenState extends State<TalkScreen>
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= 760;
         final sidebarOpen = _sidebarOverride ?? isWide;
+        final sidebarWidth = isWide
+            ? _sidebarWidth.clamp(248.0, constraints.maxWidth * .55)
+            : (constraints.maxWidth - 24).clamp(0.0, _sidebarWidth);
 
         return Stack(
+          clipBehavior: Clip.hardEdge,
           children: [
             Positioned.fill(
               left: sidebarOpen && isWide ? _sidebarWidth + 12 : 0,
-              child: _buildMainChatArea(
-                sidebarOpen: sidebarOpen,
-                isWide: isWide,
-              ),
+              child: _buildMainChatArea(sidebarOpen: sidebarOpen),
             ),
             if (sidebarOpen && !isWide)
               Positioned.fill(
                 child: GestureDetector(
                   onTap: () => setState(() => _sidebarOverride = false),
-                  child: Container(
-                    color: Colors.black.withValues(alpha: 0.2),
-                  ),
+                  child: Container(color: Colors.black.withValues(alpha: 0.2)),
                 ),
               ),
             if (sidebarOpen)
@@ -300,7 +377,7 @@ class _TalkScreenState extends State<TalkScreen>
                 left: 0,
                 top: 0,
                 bottom: 0,
-                child: _buildSidebar(isWide: isWide, width: _sidebarWidth),
+                child: _buildSidebar(isWide: isWide, width: sidebarWidth),
               ),
           ],
         );
@@ -310,12 +387,10 @@ class _TalkScreenState extends State<TalkScreen>
 
   Widget _buildSidebar({required bool isWide, required double width}) {
     return Container(
-      width: width + (isWide ? 12 : 0),
+      width: width + (isWide ? 8 : 1),
       decoration: const BoxDecoration(
         color: Color(0xFFFAF8F3),
-        border: Border(
-          right: BorderSide(color: AppTheme.cardBorder),
-        ),
+        border: Border(right: BorderSide(color: AppTheme.cardBorder)),
       ),
       child: Row(
         children: [
@@ -332,8 +407,14 @@ class _TalkScreenState extends State<TalkScreen>
                         tooltip: 'Close sidebar',
                         onPressed: () =>
                             setState(() => _sidebarOverride = false),
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.all(4),
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
                         icon: const Icon(
-                          Icons.menu,
+                          Icons.arrow_back,
                           size: AppTheme.standardIconSize,
                         ),
                       ),
@@ -348,21 +429,23 @@ class _TalkScreenState extends State<TalkScreen>
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                               side: const BorderSide(
-                                  color: AppTheme.bottomBarGold),
+                                color: AppTheme.bottomBarGold,
+                              ),
                             ),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 8,
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.edit_outlined,
-                            size: 20,
-                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 20),
                           label: const Text(
                             'New chat',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w600),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),
@@ -433,9 +516,9 @@ class _TalkScreenState extends State<TalkScreen>
                                             thread.title,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodyMedium,
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodyMedium,
                                           ),
                                         ),
                                         IconButton(
@@ -443,8 +526,10 @@ class _TalkScreenState extends State<TalkScreen>
                                           visualDensity: VisualDensity.compact,
                                           onPressed: () =>
                                               _deleteThread(thread),
-                                          icon: const Icon(Icons.delete_outline,
-                                              size: 20),
+                                          icon: const Icon(
+                                            Icons.delete_outline,
+                                            size: 20,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -467,12 +552,14 @@ class _TalkScreenState extends State<TalkScreen>
                   final maxWidth = (MediaQuery.sizeOf(context).width * .55)
                       .clamp(248.0, 560.0);
                   setState(() {
-                    _sidebarWidth = (_sidebarWidth + details.delta.dx)
-                        .clamp(248.0, maxWidth);
+                    _sidebarWidth = (_sidebarWidth + details.delta.dx).clamp(
+                      248.0,
+                      maxWidth,
+                    );
                   });
                 },
                 child: SizedBox(
-                  width: 12,
+                  width: 7,
                   height: double.infinity,
                   child: Center(
                     child: Container(
@@ -492,13 +579,11 @@ class _TalkScreenState extends State<TalkScreen>
     );
   }
 
-  Widget _buildMainChatArea({
-    required bool sidebarOpen,
-    required bool isWide,
-  }) {
+  Widget _buildMainChatArea({required bool sidebarOpen}) {
     final activeMessages = _activeThread?.messages ?? const <ChatMessage>[];
-    final displayName =
-        widget.userName.trim().isEmpty ? 'Friend' : widget.userName.trim();
+    final displayName = widget.userName.trim().isEmpty
+        ? 'Friend'
+        : widget.userName.trim();
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -511,8 +596,8 @@ class _TalkScreenState extends State<TalkScreen>
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Wrap(
+                spacing: 4,
                 children: [
                   IconButton(
                     tooltip: sidebarOpen
@@ -520,19 +605,16 @@ class _TalkScreenState extends State<TalkScreen>
                         : 'Open recent chats',
                     onPressed: () =>
                         setState(() => _sidebarOverride = !sidebarOpen),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
                     icon: const Icon(
                       Icons.menu,
                       size: AppTheme.standardIconSize,
                     ),
-                  ),
-                  const SizedBox(width: 4),
-                  TextButton.icon(
-                    onPressed: () => _startNewChat(isWide: isWide),
-                    icon: const Icon(
-                      Icons.edit_outlined,
-                      size: AppTheme.standardIconSize,
-                    ),
-                    label: const Text('New chat'),
                   ),
                 ],
               ),
@@ -559,29 +641,43 @@ class _TalkScreenState extends State<TalkScreen>
                             final messageId =
                                 '${_activeThread?.id ?? 0}:$index';
                             final isSpeaking = _speakingMessageId == messageId;
-                            final bubble = Container(
-                              margin: const EdgeInsets.symmetric(vertical: 6),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 18,
-                                vertical: 14,
-                              ),
-                              constraints: const BoxConstraints(maxWidth: 680),
-                              decoration: BoxDecoration(
-                                color: msg.isUser
-                                    ? AppTheme.goldSoft
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: msg.isUser
-                                      ? AppTheme.bottomBarGold
-                                      : AppTheme.cardBorder,
-                                ),
-                              ),
-                              child: Text(
-                                msg.text,
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                            );
+                            if (!msg.isUser && msg.text == '.....') {
+                              _liveAssistantMessageIds.add(messageId);
+                            }
+                            final isLiveAssistant =
+                                !msg.isUser &&
+                                _liveAssistantMessageIds.contains(messageId);
+                            final bubble = msg.isUser
+                                ? Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 14,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 680,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.goldSoft,
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: AppTheme.bottomBarGold,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      msg.text,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge,
+                                    ),
+                                  )
+                                : _AssistantMessageBubble(
+                                    key: ValueKey('assistant-$messageId'),
+                                    text: msg.text,
+                                    animate: isLiveAssistant,
+                                  );
                             if (msg.isUser) {
                               return Align(
                                 alignment: Alignment.centerRight,
@@ -595,10 +691,12 @@ class _TalkScreenState extends State<TalkScreen>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Padding(
-                                    padding:
-                                        const EdgeInsets.only(top: 8, right: 6),
+                                    padding: const EdgeInsets.only(
+                                      top: 8,
+                                      right: 6,
+                                    ),
                                     child: Image.asset(
-                                      'assets/images/chat.png',
+                                      SeasonalAssets.chatProfile,
                                       width: 24,
                                       height: 24,
                                       fit: BoxFit.contain,
@@ -674,8 +772,9 @@ class _TalkScreenState extends State<TalkScreen>
                                   type: RecallContextType.generalChat,
                                   subject: 'a saved story',
                                   savedStories: widget.recallStories,
-                                  languageCode: Localizations.localeOf(context)
-                                      .languageCode,
+                                  languageCode: Localizations.localeOf(
+                                    context,
+                                  ).languageCode,
                                 ),
                                 service: _gentleRecallService,
                                 contributor: widget.userName,
@@ -693,6 +792,7 @@ class _TalkScreenState extends State<TalkScreen>
                               onFillStarter: () =>
                                   _fillStarter('Help me find the words '),
                               onSubmitted: _submit,
+                              suggestions: widget.suggestions,
                               autofocus: true,
                               inputOpacity: _inputFade.value,
                               emergeProgress: _emergeProgress.value,
@@ -710,31 +810,258 @@ class _TalkScreenState extends State<TalkScreen>
 }
 
 class _CurrentRecallContextBanner extends StatelessWidget {
-  const _CurrentRecallContextBanner({
-    required this.contextData,
-    this.onClose,
-  });
+  const _CurrentRecallContextBanner({required this.contextData, this.onClose});
 
   final GentleRecallContext contextData;
   final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) => Material(
-        color: AppTheme.goldSoft,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
-            children: [
-              const Icon(Icons.auto_awesome_outlined),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Looking at: ${contextData.subject}')),
-              IconButton(
-                tooltip: 'Clear chat context',
-                onPressed: onClose,
-                icon: const Icon(Icons.close),
-              ),
-            ],
+    color: AppTheme.goldSoft,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.auto_awesome_outlined),
+          const SizedBox(width: 8),
+          Expanded(child: Text('Looking at: ${contextData.subject}')),
+          IconButton(
+            tooltip: 'Clear chat context',
+            onPressed: onClose,
+            icon: const Icon(Icons.close),
           ),
+        ],
+      ),
+    ),
+  );
+}
+
+Widget _messageText(BuildContext context, String text, TextStyle? style) {
+  final spans = <InlineSpan>[];
+  final pattern = RegExp(r'(?<![\w])\+?[0-9][0-9() .-]{1,}[0-9](?![\w])');
+  var offset = 0;
+  for (final match in pattern.allMatches(text)) {
+    final number = match.group(0)!.trim();
+    final digits = number.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 3 || digits.length > 15) continue;
+    spans.add(
+      TextSpan(text: text.substring(offset, match.start), style: style),
+    );
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              onTap: () async {
+                final uri = Uri(
+                  scheme: 'tel',
+                  path: number.replaceAll(RegExp(r'[^+0-9]'), ''),
+                );
+                await launchUrl(uri);
+              },
+              child: Text(
+                number,
+                style: style?.copyWith(
+                  color: AppTheme.ink,
+                  decoration: TextDecoration.underline,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Copy $number',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.copy, size: 15),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: number));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Number copied')),
+                  );
+                }
+              },
+            ),
+          ],
         ),
+      ),
+    );
+    offset = match.end;
+  }
+  if (spans.isEmpty) return Text(text, style: style);
+  spans.add(TextSpan(text: text.substring(offset), style: style));
+  return Text.rich(TextSpan(children: spans));
+}
+
+class _AssistantMessageBubble extends StatefulWidget {
+  const _AssistantMessageBubble({
+    super.key,
+    required this.text,
+    required this.animate,
+  });
+
+  final String text;
+  final bool animate;
+
+  @override
+  State<_AssistantMessageBubble> createState() =>
+      _AssistantMessageBubbleState();
+}
+
+class _AssistantMessageBubbleState extends State<_AssistantMessageBubble>
+    with TickerProviderStateMixin {
+  late final AnimationController _fadeController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 280),
+    value: widget.animate ? 0 : 1,
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _fadeController,
+    curve: Curves.easeOut,
+  );
+  AnimationController? _typeController;
+  String _lastRevealedText = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.animate) {
+      _fadeController.forward();
+      if (widget.text != '.....') {
+        _startTypewriter(widget.text);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AssistantMessageBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.text != oldWidget.text &&
+        widget.text != '.....' &&
+        (widget.animate || oldWidget.text == '.....')) {
+      _fadeController.forward();
+      _startTypewriter(widget.text);
+    }
+  }
+
+  void _startTypewriter(String text) {
+    _typeController?.dispose();
+    final charCount = text.characters.length;
+    if (charCount == 0) return;
+    _lastRevealedText = text;
+    final totalMs = (charCount * 16).clamp(180, 1400);
+    _typeController = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: totalMs),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    _typeController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isLoading = widget.text == '.....';
+    final style = Theme.of(context).textTheme.bodyLarge;
+
+    Widget content;
+    if (isLoading) {
+      content = const _AnimatedBoppingDots();
+    } else if (_typeController != null && _lastRevealedText == widget.text) {
+      final characters = widget.text.characters;
+      content = AnimatedBuilder(
+        animation: _typeController!,
+        builder: (context, _) {
+          final visibleCount = (characters.length * _typeController!.value)
+              .ceil()
+              .clamp(0, characters.length);
+          return _messageText(
+            context,
+            characters.take(visibleCount).toString(),
+            style,
+          );
+        },
       );
+    } else {
+      content = _messageText(context, widget.text, style);
+    }
+
+    return FadeTransition(
+      opacity: _opacity,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        constraints: const BoxConstraints(maxWidth: 680),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppTheme.cardBorder),
+        ),
+        child: content,
+      ),
+    );
+  }
+}
+
+class _AnimatedBoppingDots extends StatefulWidget {
+  const _AnimatedBoppingDots();
+
+  @override
+  State<_AnimatedBoppingDots> createState() => _AnimatedBoppingDotsState();
+}
+
+class _AnimatedBoppingDotsState extends State<_AnimatedBoppingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Thinking',
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(5, (index) {
+              final phase = (_controller.value - index * 0.14) % 1.0;
+              final bounce = phase < 0.45
+                  ? math.sin((phase / 0.45) * math.pi)
+                  : 0.0;
+              return Padding(
+                padding: EdgeInsets.only(right: index == 4 ? 0 : 4),
+                child: Transform.translate(
+                  offset: Offset(0, -4.5 * bounce),
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.ink,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          );
+        },
+      ),
+    );
+  }
 }

@@ -1,0 +1,221 @@
+{
+  "artifacts": {
+    "llama_webgpu_bridge.d.ts": {
+      "sha256": "6549896b5a28ab665ac2585c1670547ded6c299847f4141bc178874476731306",
+      "size_bytes": 40293
+    },
+    "llama_webgpu_bridge.js": {
+      "sha256": "58f75ef67c43e85ddc804ed86c39cf43474244f5e75eb0252736601b3975d590",
+      "size_bytes": 284433
+    },
+    "llama_webgpu_bridge_worker.js": {
+      "sha256": "db4e0a1948e24530fcb5ed2e632fd81d399f1aaa393995cd3cd82b30e123be6a",
+      "size_bytes": 283778
+    },
+    "llama_webgpu_core.js": {
+      "sha256": "1ed65f3d0b0fe5442ed8e576889de232ce87c1783bdbcdfaed304f0bf011c5d5",
+      "size_bytes": 144309
+    },
+    "llama_webgpu_core.wasm": {
+      "sha256": "814a990ad417accdea232478abfc075237060b2d6c37a8e7acd5f70ac9328442",
+      "size_bytes": 10316164
+    },
+    "llama_webgpu_core_mem64.js": {
+      "sha256": "9a34984223725a8fe9091c45538deead5b1c253b2fc0ca7c81185f003ab0d114",
+      "size_bytes": 171518
+    },
+    "llama_webgpu_core_mem64.wasm": {
+      "sha256": "e49bd8b04f2d6b4ad86ecc036904cad42fd964abe5b48cdd23f1c06c4283d9e7",
+      "size_bytes": 10624554
+    },
+    "llama_webgpu_core_mem64_st.js": {
+      "sha256": "56d666fba660737da947eee1effb77805e740e1f748b4f1105f600c2bea7c896",
+      "size_bytes": 148802
+    },
+    "llama_webgpu_core_mem64_st.wasm": {
+      "sha256": "20ea691606144cea62cd76a6f733da689286e8c7b1eeb54201828a807cab08de",
+      "size_bytes": 9930428
+    },
+    "llama_webgpu_core_st.js": {
+      "sha256": "cd917e02c081ef6da5c66aad4aa438137f0a9289a9a8134153caccd38039d303",
+      "size_bytes": 123160
+    },
+    "llama_webgpu_core_st.wasm": {
+      "sha256": "07860e59fa07b866da86eab19c32d63082baed66b2d03e558fbbcefe21154dc4",
+      "size_bytes": 9609825
+    },
+    "llama_webgpu_image_bridge.d.ts": {
+      "sha256": "dc9d4354ff526f13e17647dad60830b942a8d18787c7cfec43727a2f27bac1cd",
+      "size_bytes": 6384
+    },
+    "llama_webgpu_image_bridge.js": {
+      "sha256": "ab3156adfd7d0215d4cfdae5ddf47c38ce27ccb04875c54b6ccfaac64d196160",
+      "size_bytes": 10256
+    },
+    "llama_webgpu_image_bridge_worker.js": {
+      "sha256": "6634abeb11e8cd0207e13eb564b2796af8339f33a80e7c0b37b1b6d0de2761b0",
+      "size_bytes": 21951
+    },
+    "sd_webgpu_core.js": {
+      "sha256": "2074cdc74945c575e7231286a497a2fafeeddb5336af936dc6a08d37128f066e",
+      "size_bytes": 183674
+    },
+    "sd_webgpu_core.wasm": {
+      "sha256": "d6fd7297761665ff9dbb264aef61d0937c5a879c42a8d6f664cdaa35d044abdb",
+      "size_bytes": 46409883
+    }
+  },
+  "assets_repository": "leehack/llama-web-bridge-assets",
+  "bridge_assets_tag": "v0.1.114",
+  "bridge_commit": "78438aa4ff26270eac9e3a39a8fd5ff939ceaf3c",
+  "bridge_repository": "leehack/llama-web-bridge",
+  "capabilities": {
+    "image_generation": {
+      "advertised": true,
+      "direct": false,
+      "memory64": false,
+      "wasm32": true,
+      "worker": true
+    },
+    "memory64": true,
+    "multimodal": {
+      "direct": true,
+      "worker": true
+    },
+    "speech_to_text": {
+      "advertised": true,
+      "direct": true,
+      "memory64": true,
+      "wasm32": true,
+      "worker": true
+    },
+    "state_persistence": {
+      "direct": true,
+      "worker": true
+    },
+    "text_to_speech": {
+      "advertised": true,
+      "direct": true,
+      "memory64": true,
+      "wasm32": false,
+      "worker": true
+    },
+    "wasm32": true
+  },
+  "emscripten_version": "6.0.8",
+  "files": {
+    "llama_webgpu_bridge.d.ts": {
+      "sha256": "6549896b5a28ab665ac2585c1670547ded6c299847f4141bc178874476731306",
+      "size_bytes": 40293
+    },
+    "llama_webgpu_bridge.js": {
+      "sha256": "58f75ef67c43e85ddc804ed86c39cf43474244f5e75eb0252736601b3975d590",
+      "size_bytes": 284433
+    },
+    "llama_webgpu_bridge_worker.js": {
+      "sha256": "db4e0a1948e24530fcb5ed2e632fd81d399f1aaa393995cd3cd82b30e123be6a",
+      "size_bytes": 283778
+    },
+    "llama_webgpu_core.js": {
+      "sha256": "1ed65f3d0b0fe5442ed8e576889de232ce87c1783bdbcdfaed304f0bf011c5d5",
+      "size_bytes": 144309
+    },
+    "llama_webgpu_core.wasm": {
+      "sha256": "814a990ad417accdea232478abfc075237060b2d6c37a8e7acd5f70ac9328442",
+      "size_bytes": 10316164
+    },
+    "llama_webgpu_core_mem64.js": {
+      "sha256": "9a34984223725a8fe9091c45538deead5b1c253b2fc0ca7c81185f003ab0d114",
+      "size_bytes": 171518
+    },
+    "llama_webgpu_core_mem64.wasm": {
+      "sha256": "e49bd8b04f2d6b4ad86ecc036904cad42fd964abe5b48cdd23f1c06c4283d9e7",
+      "size_bytes": 10624554
+    },
+    "llama_webgpu_core_mem64_st.js": {
+      "sha256": "56d666fba660737da947eee1effb77805e740e1f748b4f1105f600c2bea7c896",
+      "size_bytes": 148802
+    },
+    "llama_webgpu_core_mem64_st.wasm": {
+      "sha256": "20ea691606144cea62cd76a6f733da689286e8c7b1eeb54201828a807cab08de",
+      "size_bytes": 9930428
+    },
+    "llama_webgpu_core_st.js": {
+      "sha256": "cd917e02c081ef6da5c66aad4aa438137f0a9289a9a8134153caccd38039d303",
+      "size_bytes": 123160
+    },
+    "llama_webgpu_core_st.wasm": {
+      "sha256": "07860e59fa07b866da86eab19c32d63082baed66b2d03e558fbbcefe21154dc4",
+      "size_bytes": 9609825
+    },
+    "llama_webgpu_image_bridge.d.ts": {
+      "sha256": "dc9d4354ff526f13e17647dad60830b942a8d18787c7cfec43727a2f27bac1cd",
+      "size_bytes": 6384
+    },
+    "llama_webgpu_image_bridge.js": {
+      "sha256": "ab3156adfd7d0215d4cfdae5ddf47c38ce27ccb04875c54b6ccfaac64d196160",
+      "size_bytes": 10256
+    },
+    "llama_webgpu_image_bridge_worker.js": {
+      "sha256": "6634abeb11e8cd0207e13eb564b2796af8339f33a80e7c0b37b1b6d0de2761b0",
+      "size_bytes": 21951
+    },
+    "sd_webgpu_core.js": {
+      "sha256": "2074cdc74945c575e7231286a497a2fafeeddb5336af936dc6a08d37128f066e",
+      "size_bytes": 183674
+    },
+    "sd_webgpu_core.wasm": {
+      "sha256": "d6fd7297761665ff9dbb264aef61d0937c5a879c42a8d6f664cdaa35d044abdb",
+      "size_bytes": 46409883
+    }
+  },
+  "github_run_id": "50653737275",
+  "github_run_url": "https://github.com/leehack/llama-web-bridge/actions/runs/50653737275",
+  "llama_cpp_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "llama_cpp_tag": "v1.2.0",
+  "native_commit": "de3dde7a737f2729708b4d7206504285779a2563",
+  "native_manifest_sha256": "8cee57b3c8ede012effefcc11926ff0a9fc2d998278a1b17b348879c092c1557",
+  "native_release_tag": "v1.2.0",
+  "native_repository": "leehack/llamadart-native",
+  "orchestrator_correlation_id": "manual-v0.1.114",
+  "qualification_gates": {
+    "multimodal": "passed",
+    "speech_to_text": "required-automated-qualification",
+    "state_persistence": "passed",
+    "text_to_speech": "required-automated-qualification"
+  },
+  "release_channel": "stable",
+  "release_rebuild": 0,
+  "release_tag": "v0.1.114",
+  "schema_version": 2,
+  "source_commit": "78438aa4ff26270eac9e3a39a8fd5ff939ceaf3c",
+  "source_repository": "leehack/llama-web-bridge",
+  "stable_diffusion": {
+    "ggml_commit": "eeda9ec48fc84a3df0bb9dcc19ae9053075a2539",
+    "native_commit": "7e73ae6bd47567e11a65b3dd47d9ecbe7faaf72e",
+    "native_manifest_sha256": "7835fe9e2bfbc12d7c123b0bbe9d7c62e6029140f56bb547534a864a52ec83b9",
+    "native_release_tag": "v0.4.0-2",
+    "native_repository": "leehack/stable-diffusion-native",
+    "patches": [
+      "0001-gguf-tensor-offset-uint64.patch",
+      "0002-loader-calling-thread.patch",
+      "0003-webgpu-copy-2d-dispatch.patch",
+      "0004-webgpu-clamp-max-buffer-size.patch",
+      "0005-webgpu-require-subgroup-id.patch"
+    ],
+    "upstream_commit": "5dcfa79801213f23e27b3e83617350ebb8ea93aa",
+    "upstream_repository": "leejet/stable-diffusion.cpp",
+    "upstream_tag": "master-1104-5dcfa79"
+  },
+  "unproven_capabilities": {
+    "hardware_gpu_acceleration": "unavailable-on-hosted-runners",
+    "image_generation_webgpu": "unavailable-on-hosted-runners",
+    "real_device_intelligibility": "unproven",
+    "real_device_playback": "unproven",
+    "speaker_reference_fidelity": "unproven",
+    "wasm32_text_to_speech": "unsupported"
+  },
+  "upstream_commit": "7b923e60af99239b876f33c192b736623ab573cf",
+  "upstream_repository": "ggml-org/llama.cpp",
+  "upstream_tag": "v1.2.0"
+}

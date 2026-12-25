@@ -28,7 +28,9 @@
 	<key>CFBundleName</key>
 	<string>smriti</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos to show in your Small Moments slideshow on Home.</string>
+	<string>Smriti reads the photos and videos you allow to show them in Gallery on this device. It does not change your originals; sharing a photo is a separate action.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Use your device location to show local weather on Home.</string>
 	<key>NSMicrophoneUsageDescription</key>

@@ -2,7 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
-import 'web_tts_stub.dart' if (dart.library.html) 'web_tts.dart' as web_tts;
+import 'web_tts_stub.dart' if (dart.library.js_interop) 'web_tts.dart'
+    as web_tts;
 
 abstract class TtsPlayer {
   void setHandlers({
@@ -12,6 +13,7 @@ abstract class TtsPlayer {
   });
 
   Future<void> setLanguage(String languageCode);
+  Future<void> setSpeechRate(double rate);
   Future<void> speak(String text);
   Future<void> stop();
   void dispose();
@@ -19,17 +21,22 @@ abstract class TtsPlayer {
 
 class OfflineTtsPlayer implements TtsPlayer {
   OfflineTtsPlayer() {
-    _tts = FlutterTts();
-    _tts.setCompletionHandler(() => _onComplete?.call());
-    _tts.setCancelHandler(() => _onCancel?.call());
-    _tts.setErrorHandler((_) => _onError?.call());
+    if (!kIsWeb) {
+      final tts = FlutterTts();
+      tts.setCompletionHandler(() => _onComplete?.call());
+      tts.setCancelHandler(() => _onCancel?.call());
+      tts.setErrorHandler((_) => _onError?.call());
+      _tts = tts;
+    }
   }
 
-  late final FlutterTts _tts;
+  FlutterTts? _tts;
   VoidCallback? _onComplete;
   VoidCallback? _onCancel;
   VoidCallback? _onError;
   String? _languageCode;
+  double _speechRate = 0.5;
+  String? lastError;
 
   @override
   void setHandlers({
@@ -47,7 +54,7 @@ class OfflineTtsPlayer implements TtsPlayer {
     _languageCode = languageCode;
     if (kIsWeb) return;
     try {
-      await _tts.setLanguage(languageCode);
+      await _tts?.setLanguage(languageCode);
     } on MissingPluginException {
       // No native/web TTS channel registered in headless unit tests.
     } catch (_) {
@@ -56,18 +63,34 @@ class OfflineTtsPlayer implements TtsPlayer {
   }
 
   @override
+  Future<void> setSpeechRate(double rate) async {
+    _speechRate = rate.clamp(0.25, 0.8).toDouble();
+    if (kIsWeb) return;
+    try {
+      await _tts?.setSpeechRate(_speechRate);
+    } on MissingPluginException {
+      // No native TTS channel registered in headless unit tests.
+    } catch (_) {}
+  }
+
+  @override
   Future<void> speak(String text) async {
+    lastError = null;
     if (kIsWeb) {
       web_tts.speak(
         text,
         languageCode: _languageCode,
+        rate: _speechRate,
         onComplete: _onComplete,
-        onError: _onError,
+        onError: () {
+          lastError = 'Speech playback is not available in this browser view.';
+          _onError?.call();
+        },
       );
       return;
     }
     try {
-      await _tts.speak(text);
+      await _tts?.speak(text);
     } on MissingPluginException {
       // No native/web TTS channel registered in headless unit tests.
     } catch (_) {
@@ -82,7 +105,7 @@ class OfflineTtsPlayer implements TtsPlayer {
       return;
     }
     try {
-      await _tts.stop();
+      await _tts?.stop();
     } on MissingPluginException {
       // No native/web TTS channel registered in headless unit tests.
     } catch (_) {
@@ -98,7 +121,7 @@ class OfflineTtsPlayer implements TtsPlayer {
     if (kIsWeb) {
       web_tts.stop();
     } else {
-      _tts.stop();
+      _tts?.stop();
     }
   }
 }

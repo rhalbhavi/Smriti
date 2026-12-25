@@ -67,9 +67,6 @@ class _RemindersScreenState extends State<RemindersScreen> {
   String? _medicationTimesError;
   String? _medicationDateError;
 
-  bool get _hasMedicationSection =>
-      _medications.isNotEmpty || _expandedForm == _InlineFormKind.medication;
-
   @override
   void dispose() {
     for (final controller in [
@@ -143,23 +140,18 @@ class _RemindersScreenState extends State<RemindersScreen> {
         return ad.compareTo(bd);
       });
 
-    return LayoutBuilder(builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 760;
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Expanded(
+            Expanded(
                 child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Reminders',
-                    style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink)),
-                SizedBox(height: 5),
-                Text('Things to remember.',
+                    style: Theme.of(context).textTheme.headlineMedium),
+                const SizedBox(height: 5),
+                const Text('Things to remember.',
                     style: TextStyle(fontSize: 16, color: AppTheme.ink)),
               ],
             )),
@@ -173,35 +165,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
           const SizedBox(height: 22),
           _buildWeekStrip(),
           const SizedBox(height: 16),
-          if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(child: _dailyCard(daily)),
-              if (_hasMedicationSection) ...[
-                const SizedBox(width: 16),
-                Expanded(child: _medicationCard()),
-              ],
-            ])
-          else ...[
-            _dailyCard(daily),
-            if (_hasMedicationSection) ...[
-              const SizedBox(height: 16),
-              _medicationCard(),
-            ],
-          ],
-          if (!_hasMedicationSection)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _openEditor(_InlineFormKind.medication),
-                icon: const Icon(Icons.medication_outlined),
-                label: const Text('Add medication'),
-              ),
-            ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _dailyCard(daily)),
+            const SizedBox(width: 12),
+            Expanded(child: _medicationCard()),
+          ]),
           const SizedBox(height: 16),
           _upcomingCard(upcoming),
-        ]),
-      );
-    });
+      ]),
+    );
   }
 
   Widget _buildWeekStrip() {
@@ -291,33 +263,55 @@ class _RemindersScreenState extends State<RemindersScreen> {
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   Widget _card(
-          {required String title,
-          required IconData icon,
-          required Widget child,
-          Widget? trailing}) =>
-      Card(
-        color: Colors.white,
-        elevation: 1,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(icon, color: AppTheme.ink),
-              const SizedBox(width: 9),
-              Expanded(
-                  child: Text(title,
-                      style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.ink))),
-              if (trailing != null) trailing
-            ]),
-            const SizedBox(height: 14),
-            child,
-          ]),
-        ),
+      {required String title,
+      required IconData icon,
+      required Widget child,
+      Widget? trailing}) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < 230;
+          final veryCompact = constraints.maxWidth < 155;
+          return Card(
+            color: Colors.white,
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(veryCompact ? 8 : compact ? 12 : 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        icon,
+                        color: AppTheme.ink,
+                        size: veryCompact ? 18 : compact ? 20 : 24,
+                      ),
+                      SizedBox(width: compact ? 4 : 9),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: compact ? 2 : 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: veryCompact ? 13 : compact ? 15 : 19,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                      ),
+                      if (trailing != null) trailing,
+                    ],
+                  ),
+                  SizedBox(height: compact ? 10 : 14),
+                  child,
+                ],
+              ),
+            ),
+          );
+        },
       );
 
   Widget _dailyCard(List<ReminderRecord> daily) => _card(
@@ -326,7 +320,10 @@ class _RemindersScreenState extends State<RemindersScreen> {
         trailing: IconButton(
             tooltip: 'Add reminder',
             onPressed: () => _openEditor(_InlineFormKind.reminder),
-            icon: const Icon(Icons.add_circle_outline)),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            icon: const Icon(Icons.add_circle_outline, size: 22)),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _inlineTransition(_expandedForm == _InlineFormKind.reminder
@@ -411,12 +408,18 @@ class _RemindersScreenState extends State<RemindersScreen> {
         trailing: IconButton(
             tooltip: 'Add medication',
             onPressed: () => _openEditor(_InlineFormKind.medication),
-            icon: const Icon(Icons.add_circle_outline)),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            icon: const Icon(Icons.add_circle_outline, size: 22)),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _inlineTransition(_expandedForm == _InlineFormKind.medication
               ? _medicationForm()
               : const SizedBox.shrink()),
+          if (_medications.isEmpty &&
+              _expandedForm != _InlineFormKind.medication)
+            _empty('No medications added.'),
           for (final medication in _medications) ...[
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -711,17 +714,58 @@ class _RemindersScreenState extends State<RemindersScreen> {
               maxLines: 2,
               decoration: _fieldDecoration('Optional notes')),
           const SizedBox(height: 10),
-          Wrap(spacing: 10, runSpacing: 8, children: [
-            OutlinedButton.icon(
-                onPressed: _pickReminderDate,
-                icon: const Icon(Icons.calendar_today_outlined),
-                label: Text(_date(_reminderWhen))),
-            OutlinedButton.icon(
-                onPressed: _pickReminderTime,
-                icon: const Icon(Icons.schedule_outlined),
-                label: Text(_time(_reminderWhen))),
-          ]),
-          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _pickReminderDate,
+                  child: InputDecorator(
+                    decoration: _fieldDecoration('Date'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.calendar_today_outlined, size: 20),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _date(_reminderWhen),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _pickReminderTime,
+                  child: InputDecorator(
+                    decoration: _fieldDecoration('Time'),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.schedule_outlined, size: 20),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            _time(_reminderWhen),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 11),
           DropdownButtonFormField<ReminderRecurrence>(
             initialValue: _reminderRecurrence,
             decoration: _fieldDecoration('Repeat frequency'),
@@ -760,7 +804,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   }),
                 )
             ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           DropdownButtonFormField<ReminderKind>(
             initialValue: _reminderKind,
             decoration: _fieldDecoration('Type'),
@@ -785,7 +829,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
               }
             }),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 11),
           DropdownButtonFormField<ReminderCategory>(
             initialValue: _reminderCategory,
             decoration: _fieldDecoration('Category'),
@@ -797,6 +841,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
             onChanged: (value) =>
                 setState(() => _reminderCategory = value ?? _reminderCategory),
           ),
+          const SizedBox(height: 1),
           if (_reminderKind != ReminderKind.task) ...[
             const SizedBox(height: 10),
             TextField(
@@ -997,14 +1042,28 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
   Widget _formActions(String saveLabel, VoidCallback save) => Padding(
         padding: const EdgeInsets.only(top: 14),
-        child: Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
-          TextButton(onPressed: _closeEditor, child: const Text('Cancel')),
-          FilledButton(
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(
+              onPressed: _closeEditor,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFA1A1),
+                foregroundColor: AppTheme.ink,
+              ),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
               onPressed: save,
               child: Text(_editingReminder != null || _editingMedication != null
                   ? 'Save Changes'
-                  : saveLabel)),
-        ]),
+                  : saveLabel),
+            ),
+          ],
+        ),
       );
 
   Future<void> _pickReminderDate() async {

@@ -7,10 +7,7 @@ import '../data/supabase_runtime.dart';
 import '../models/everyday_records.dart';
 
 class ReminderSnapshot {
-  const ReminderSnapshot({
-    required this.reminders,
-    required this.medications,
-  });
+  const ReminderSnapshot({required this.reminders, required this.medications});
 
   final List<ReminderRecord> reminders;
   final List<MedicationRecord> medications;
@@ -21,7 +18,7 @@ class ReminderSnapshot {
 /// merged by updatedAt and synchronized through owner-only Supabase tables.
 class ReminderRepository {
   ReminderRepository({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
   final Map<String, String> _memoryFallback = {};
@@ -43,8 +40,10 @@ class ReminderRepository {
     if (client == null || user == null) return local;
 
     try {
-      final cloudReminders =
-          await client.from('reminders').select().eq('owner_id', user.id);
+      final cloudReminders = await client
+          .from('reminders')
+          .select()
+          .eq('owner_id', user.id);
       final cloudMedications = await client
           .from('medications')
           .select('*, medication_schedules(*), medication_logs(*)')
@@ -53,14 +52,16 @@ class ReminderRepository {
         reminders: _mergeById(
           local.reminders,
           cloudReminders.map(
-              (row) => ReminderRecord.fromJson(Map<String, Object?>.from(row))),
+            (row) => ReminderRecord.fromJson(Map<String, Object?>.from(row)),
+          ),
           (item) => item.id,
           (item) => item.updatedAt,
         ),
         medications: _mergeById(
           local.medications,
           cloudMedications.map(
-              (row) => _medicationFromCloud(Map<String, Object?>.from(row))),
+            (row) => _medicationFromCloud(Map<String, Object?>.from(row)),
+          ),
           (item) => item.id,
           (item) => item.updatedAt,
         ),
@@ -74,39 +75,48 @@ class ReminderRepository {
     }
   }
 
-  /// Copies supported local guest records into the signed-in account without
-  /// deleting the guest copy. The existing merge/sync rules remain in force.
   Future<void> migrateGuestDataToCurrentAccount() async {
     if (_client?.auth.currentUser == null) return;
-    final guestReminders =
-        await _readList('smriti.reminders.v2.local', ReminderRecord.fromJson);
-    final guestMedications = await _readList(
-        'smriti.medications.v1.local', MedicationRecord.fromJson);
-    if (guestReminders.isEmpty && guestMedications.isEmpty) return;
-    final account = await load();
-    final reminders = _mergeById(
-      account.reminders,
-      guestReminders,
-      (item) => item.id,
-      (item) => item.updatedAt,
-    );
-    final medications = _mergeById(
-      account.medications,
-      guestMedications,
-      (item) => item.id,
-      (item) => item.updatedAt,
-    );
-    await save(reminders, medications);
+    try {
+      final reminders = await _readList(
+        'smriti.reminders.v2.local',
+        ReminderRecord.fromJson,
+      );
+      final medications = await _readList(
+        'smriti.medications.v1.local',
+        MedicationRecord.fromJson,
+      );
+      if (reminders.isEmpty && medications.isEmpty) return;
+      final account = await load();
+      await save(
+        _mergeById(
+          account.reminders,
+          reminders,
+          (item) => item.id,
+          (item) => item.updatedAt,
+        ),
+        _mergeById(
+          account.medications,
+          medications,
+          (item) => item.id,
+          (item) => item.updatedAt,
+        ),
+      );
+    } catch (_) {
+      // Guest data remains in local storage if account migration is unavailable.
+    }
   }
 
   Future<void> save(
     List<ReminderRecord> reminders,
     List<MedicationRecord> medications,
   ) async {
-    final remindersJson =
-        jsonEncode(reminders.map((item) => item.toJson()).toList());
-    final medicationsJson =
-        jsonEncode(medications.map((item) => item.toJson()).toList());
+    final remindersJson = jsonEncode(
+      reminders.map((item) => item.toJson()).toList(),
+    );
+    final medicationsJson = jsonEncode(
+      medications.map((item) => item.toJson()).toList(),
+    );
     try {
       await _storage.write(key: _remindersKey, value: remindersJson);
       await _storage.write(key: _medicationsKey, value: medicationsJson);
@@ -152,8 +162,9 @@ class ReminderRepository {
       final id = idOf(remote);
       final current = result[id];
       if (current == null ||
-          (updatedAtOf(remote)?.isAfter(updatedAtOf(current) ??
-                  DateTime.fromMillisecondsSinceEpoch(0)) ??
+          (updatedAtOf(remote)?.isAfter(
+                updatedAtOf(current) ?? DateTime.fromMillisecondsSinceEpoch(0),
+              ) ??
               false)) {
         result[id] = remote;
       }
@@ -169,8 +180,10 @@ class ReminderRepository {
     final user = client?.auth.currentUser;
     if (client == null || user == null) return;
     try {
-      final existingReminders =
-          await client.from('reminders').select('id').eq('owner_id', user.id);
+      final existingReminders = await client
+          .from('reminders')
+          .select('id')
+          .eq('owner_id', user.id);
       final reminderIds = reminders.map((item) => item.id).toSet();
       for (final row in existingReminders) {
         final id = row['id'] as String;
@@ -195,8 +208,10 @@ class ReminderRepository {
         ]);
       }
 
-      final existingMedications =
-          await client.from('medications').select('id').eq('owner_id', user.id);
+      final existingMedications = await client
+          .from('medications')
+          .select('id')
+          .eq('owner_id', user.id);
       final medicationIds = medications.map((item) => item.id).toSet();
       for (final row in existingMedications) {
         final id = row['id'] as String;
@@ -218,10 +233,11 @@ class ReminderRepository {
           'start_date': medication.startDate?.toIso8601String(),
           'end_date': medication.endDate?.toIso8601String(),
           'prescribing_clinician': medication.prescribingClinician,
-          'refill_reminder_date':
-              medication.refillReminderDate?.toIso8601String(),
+          'refill_reminder_date': medication.refillReminderDate
+              ?.toIso8601String(),
           'notes': medication.notes,
-          'updated_at': medication.updatedAt?.toIso8601String() ??
+          'updated_at':
+              medication.updatedAt?.toIso8601String() ??
               DateTime.now().toIso8601String(),
         });
         await client
@@ -284,7 +300,7 @@ class ReminderRepository {
       'frequency': schedules.isEmpty
           ? MedicationFrequency.daily.name
           : schedules.first['recurrence_rule'] as String? ??
-              MedicationFrequency.daily.name,
+                MedicationFrequency.daily.name,
       'logs': logs,
     });
   }

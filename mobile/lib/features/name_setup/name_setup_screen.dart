@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/seasonal_assets.dart';
 import '../../shared/widgets/partial_dob_picker.dart';
 
 class NameSetupScreen extends StatefulWidget {
@@ -81,7 +82,7 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
                 children: [
                   Center(
                     child: Image.asset(
-                      'assets/images/smriti_logo.png',
+                      SeasonalAssets.setup,
                       width: 96,
                       height: 96,
                       fit: BoxFit.contain,
@@ -116,9 +117,7 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
                       ),
                     ],
                     style: const TextStyle(fontSize: 20, color: AppTheme.ink),
-                    decoration: const InputDecoration(
-                      hintText: 'Your name',
-                    ),
+                    decoration: const InputDecoration(hintText: 'Your name'),
                   ),
                   const SizedBox(height: 10),
                   const Text(
@@ -139,8 +138,7 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
                               TextSpan(text: 'Choose your Date of Birth '),
                               TextSpan(
                                 text: '(Optional)',
-                                style: TextStyle(
-                                    fontStyle: FontStyle.italic),
+                                style: TextStyle(fontStyle: FontStyle.italic),
                               ),
                             ],
                           ),

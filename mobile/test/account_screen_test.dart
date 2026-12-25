@@ -1,44 +1,106 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smriti/core/theme/app_theme.dart';
+import 'package:smriti/features/auth/account_choice_screen.dart';
 import 'package:smriti/features/auth/account_screen.dart';
 import 'package:smriti/features/auth/sign_in_screen.dart';
 
 void main() {
-  testWidgets('guest account clearly stays local and can start sign-in',
-      (tester) async {
-    var tapped = false;
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(body: AccountScreen(onSignInTap: () => tapped = true))));
+  testWidgets(
+    'account choices include local Guest Mode with requested colors',
+    (tester) async {
+      var enteredGuest = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AccountChoiceScreen(
+            onBack: () {},
+            onSignUpRegular: () {},
+            onSignUpCaregiver: () {},
+            onSignIn: () {},
+            onGuest: () => enteredGuest = true,
+          ),
+        ),
+      );
+
+      expect(find.text('Log in as Guest'), findsOneWidget);
+      expect(_buttonColor(tester, 'Log in as Guest'), AppTheme.bottomBarGold);
+      expect(
+        _buttonColor(tester, 'Log in to existing account'),
+        AppTheme.onboardingBlue,
+      );
+      expect(
+        _buttonColor(tester, 'Sign Up as Regular User'),
+        AppTheme.lavender,
+      );
+      expect(_buttonColor(tester, 'Sign Up as Caregiver'), AppTheme.lavender);
+
+      await tester.tap(find.text('Log in as Guest'));
+      expect(enteredGuest, isTrue);
+    },
+  );
+
+  testWidgets('account screen does not expose Guest Mode', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: AccountScreen())),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Guest mode'), findsOneWidget);
-    expect(find.textContaining('does not sync across devices'), findsOneWidget);
-    await tester.tap(find.text('Create an account or sign in'));
-    expect(tapped, isTrue);
+    expect(find.textContaining('Guest'), findsNothing);
   });
 
-  testWidgets('sign-in screen offers guest mode without fake OTP success',
-      (tester) async {
-    var guest = false;
-    await tester.pumpWidget(MaterialApp(
-      home: SignInScreen(onContinueAsGuest: () => guest = true),
-    ));
-    expect(
+  testWidgets(
+    'sign-in screen requires a configured provider and has no guest path',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: SignInScreen()));
+      expect(
         find.text(
-            'Phone sign-in is unavailable until this build is configured with Supabase.'),
-        findsOneWidget);
-    expect(find.text('Send one-time code'), findsOneWidget);
-    expect(
+          'Phone sign-in is unavailable until this build is configured with Supabase.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Send SMS code'), findsOneWidget);
+      expect(
         tester
-            .widget<FilledButton>(find.ancestor(
-              of: find.text('Send one-time code'),
-              matching: find.byType(FilledButton),
-            ))
+            .widget<FilledButton>(
+              find.ancestor(
+                of: find.text('Send SMS code'),
+                matching: find.byType(FilledButton),
+              ),
+            )
             .onPressed,
-        isNull);
-    await tester.drag(find.byType(ListView), const Offset(0, -420));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Continue as Guest'));
-    await tester.tap(find.text('Continue as Guest'));
-    expect(guest, isTrue);
+        isNull,
+      );
+      expect(find.textContaining('Guest'), findsNothing);
+    },
+  );
+
+  testWidgets('account creation offers phone, Google, and Apple choices', (
+    tester,
+  ) async {
+    var returned = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SignInScreen(
+          creatingAccount: true,
+          onBack: () => returned = true,
+        ),
+      ),
+    );
+
+    expect(find.text('Create your Smriti account'), findsOneWidget);
+    expect(find.text('Send SMS code'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Continue with Apple'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.arrow_back));
+    expect(returned, isTrue);
   });
 }
+
+Color? _buttonColor(WidgetTester tester, String label) => tester
+    .widget<FilledButton>(
+      find
+          .ancestor(of: find.text(label), matching: find.byType(FilledButton))
+          .first,
+    )
+    .style
+    ?.backgroundColor
+    ?.resolve({});

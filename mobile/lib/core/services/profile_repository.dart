@@ -102,6 +102,7 @@ class ProfileRepository {
     String? language,
     Map<String, Object?>? voicePreferences,
     Map<String, Object?>? accessibilityPreferences,
+    String? accountMode,
   }) async {
     final profile = current.copyWith(
       displayName: displayName,
@@ -110,6 +111,7 @@ class ProfileRepository {
       preferredLanguage: language,
       voicePreferences: voicePreferences,
       accessibilityPreferences: accessibilityPreferences,
+      accountMode: accountMode,
       updatedAt: DateTime.now().toUtc(),
     );
     await _cache(profile);

@@ -53,6 +53,13 @@ static void my_application_activate(GApplication* application) {
   }
 
   gtk_window_set_default_size(window, 1280, 720);
+  GdkGeometry window_limits = {};
+  window_limits.min_width = 960;
+  window_limits.min_height = 640;
+  window_limits.min_aspect = 4.0 / 3.0;
+  gtk_window_set_geometry_hints(window, nullptr, &window_limits,
+                                static_cast<GdkWindowHints>(
+                                    GDK_HINT_MIN_SIZE | GDK_HINT_MIN_ASPECT));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

@@ -3,11 +3,15 @@ import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
-Future<String?> saveLocalPhoto(String id, Uint8List bytes) async {
+Future<String?> saveLocalPhoto(
+  String id,
+  Uint8List bytes, {
+  String extension = 'jpg',
+}) async {
   final root = await getApplicationSupportDirectory();
   final directory = Directory('${root.path}/smriti_photos');
   await directory.create(recursive: true);
-  final file = File('${directory.path}/$id.jpg');
+  final file = File('${directory.path}/$id.$extension');
   await file.writeAsBytes(bytes, flush: true);
   return file.path;
 }

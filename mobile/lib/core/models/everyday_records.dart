@@ -10,6 +10,9 @@ class ContactRecord {
     this.phone = '',
     this.birthday,
     this.updatedAt,
+    this.photoAssetId,
+    this.photoSource,
+    this.previousPhotoAssetId,
   });
 
   final String id;
@@ -22,45 +25,59 @@ class ContactRecord {
   final String phone;
   final DateTime? birthday;
   final DateTime? updatedAt;
+  final String? photoAssetId;
+  final String? photoSource;
+  final String? previousPhotoAssetId;
 
-  ContactRecord copyWith(
-          {String? id,
-          String? name,
-          String? relationship,
-          bool? relationshipConfirmed,
-          String? phone,
-          DateTime? birthday,
-          DateTime? updatedAt}) =>
-      ContactRecord(
-        id: id ?? this.id,
-        name: name ?? this.name,
-        relationship: relationship ?? this.relationship,
-        relationshipConfirmed:
-            relationshipConfirmed ?? this.relationshipConfirmed,
-        phone: phone ?? this.phone,
-        birthday: birthday ?? this.birthday,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  ContactRecord copyWith({
+    String? id,
+    String? name,
+    String? relationship,
+    bool? relationshipConfirmed,
+    String? phone,
+    DateTime? birthday,
+    DateTime? updatedAt,
+    String? photoAssetId,
+    String? photoSource,
+    String? previousPhotoAssetId,
+  }) => ContactRecord(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    relationship: relationship ?? this.relationship,
+    relationshipConfirmed: relationshipConfirmed ?? this.relationshipConfirmed,
+    phone: phone ?? this.phone,
+    birthday: birthday ?? this.birthday,
+    updatedAt: updatedAt ?? this.updatedAt,
+    photoAssetId: photoAssetId ?? this.photoAssetId,
+    photoSource: photoSource ?? this.photoSource,
+    previousPhotoAssetId: previousPhotoAssetId ?? this.previousPhotoAssetId,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        'relationship': relationship,
-        'relationship_confirmed': relationshipConfirmed,
-        'phone': phone,
-        'birthday': birthday?.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'relationship': relationship,
+    'relationship_confirmed': relationshipConfirmed,
+    'phone': phone,
+    'birthday': birthday?.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+    'photo_asset_id': photoAssetId,
+    'photo_source': photoSource,
+    'previous_photo_asset_id': previousPhotoAssetId,
+  };
 
   factory ContactRecord.fromJson(Map<String, Object?> json) => ContactRecord(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        relationship: json['relationship'] as String? ?? '',
-        relationshipConfirmed: json['relationship_confirmed'] as bool? ?? false,
-        phone: json['phone'] as String? ?? '',
-        birthday: DateTime.tryParse(json['birthday'] as String? ?? ''),
-        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
-      );
+    id: json['id'] as String? ?? '',
+    name: json['name'] as String? ?? '',
+    relationship: json['relationship'] as String? ?? '',
+    relationshipConfirmed: json['relationship_confirmed'] as bool? ?? false,
+    phone: json['phone'] as String? ?? '',
+    birthday: DateTime.tryParse(json['birthday'] as String? ?? ''),
+    updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+    photoAssetId: json['photo_asset_id'] as String?,
+    photoSource: json['photo_source'] as String?,
+    previousPhotoAssetId: json['previous_photo_asset_id'] as String?,
+  );
 }
 
 enum ReminderCategory {
@@ -69,7 +86,7 @@ enum ReminderCategory {
   household,
   health,
   appointment,
-  other
+  other,
 }
 
 enum ReminderKind { task, appointment, birthday }
@@ -166,100 +183,99 @@ class ReminderRecord {
     Set<String>? completedOccurrenceKeys,
     DateTime? createdAt,
     DateTime? updatedAt,
-  }) =>
-      ReminderRecord(
-        id: id ?? this.id,
-        text: text ?? this.text,
-        description: description ?? this.description,
-        kind: kind ?? this.kind,
-        category: category ?? this.category,
-        scheduledAt: scheduledAt ?? this.scheduledAt,
-        location: location ?? this.location,
-        peopleInvolved: peopleInvolved ?? this.peopleInvolved,
-        advanceNotificationMinutes:
-            advanceNotificationMinutes ?? this.advanceNotificationMinutes,
-        recurrence: recurrence ?? this.recurrence,
-        recurrenceDays: recurrenceDays ?? this.recurrenceDays,
-        priority: priority ?? this.priority,
-        done: done ?? this.done,
-        active: active ?? this.active,
-        notificationEnabled: notificationEnabled ?? this.notificationEnabled,
-        snoozedUntil: snoozedUntil ?? this.snoozedUntil,
-        snoozedOccurrenceKey: snoozedOccurrenceKey ?? this.snoozedOccurrenceKey,
-        completedOccurrenceKeys:
-            completedOccurrenceKeys ?? this.completedOccurrenceKeys,
-        createdAt: createdAt ?? this.createdAt,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  }) => ReminderRecord(
+    id: id ?? this.id,
+    text: text ?? this.text,
+    description: description ?? this.description,
+    kind: kind ?? this.kind,
+    category: category ?? this.category,
+    scheduledAt: scheduledAt ?? this.scheduledAt,
+    location: location ?? this.location,
+    peopleInvolved: peopleInvolved ?? this.peopleInvolved,
+    advanceNotificationMinutes:
+        advanceNotificationMinutes ?? this.advanceNotificationMinutes,
+    recurrence: recurrence ?? this.recurrence,
+    recurrenceDays: recurrenceDays ?? this.recurrenceDays,
+    priority: priority ?? this.priority,
+    done: done ?? this.done,
+    active: active ?? this.active,
+    notificationEnabled: notificationEnabled ?? this.notificationEnabled,
+    snoozedUntil: snoozedUntil ?? this.snoozedUntil,
+    snoozedOccurrenceKey: snoozedOccurrenceKey ?? this.snoozedOccurrenceKey,
+    completedOccurrenceKeys:
+        completedOccurrenceKeys ?? this.completedOccurrenceKeys,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'title': text,
-        'description': description,
-        'event_type': kind.name,
-        'category': category.name,
-        'scheduled_at': scheduledAt?.toIso8601String(),
-        'location': location,
-        'people_involved': peopleInvolved,
-        'advance_notification_minutes': advanceNotificationMinutes,
-        'recurrence_rule': recurrence.name,
-        'recurrence_days': recurrenceDays,
-        'priority': priority,
-        'is_completed': done,
-        'completed_occurrences': completedOccurrenceKeys.toList(),
-        'is_active': active,
-        'notification_enabled': notificationEnabled,
-        'snoozed_until': snoozedUntil?.toIso8601String(),
-        'snoozed_occurrence_key': snoozedOccurrenceKey,
-        'created_at': createdAt?.toIso8601String(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'title': text,
+    'description': description,
+    'event_type': kind.name,
+    'category': category.name,
+    'scheduled_at': scheduledAt?.toIso8601String(),
+    'location': location,
+    'people_involved': peopleInvolved,
+    'advance_notification_minutes': advanceNotificationMinutes,
+    'recurrence_rule': recurrence.name,
+    'recurrence_days': recurrenceDays,
+    'priority': priority,
+    'is_completed': done,
+    'completed_occurrences': completedOccurrenceKeys.toList(),
+    'is_active': active,
+    'notification_enabled': notificationEnabled,
+    'snoozed_until': snoozedUntil?.toIso8601String(),
+    'snoozed_occurrence_key': snoozedOccurrenceKey,
+    'created_at': createdAt?.toIso8601String(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   factory ReminderRecord.fromJson(Map<String, Object?> json) => ReminderRecord(
-        id: json['id'] as String? ?? '',
-        text: json['title'] as String? ?? json['text'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        kind: ReminderKind.values.firstWhere(
-          (item) => item.name == json['event_type'],
-          orElse: () => ReminderKind.task,
-        ),
-        category: ReminderCategory.values.firstWhere(
-          (item) => item.name == json['category'],
-          orElse: () => ReminderCategory.personal,
-        ),
-        scheduledAt: DateTime.tryParse(
-          (json['scheduled_at'] ?? json['due_at']) as String? ?? '',
-        ),
-        location: json['location'] as String? ?? '',
-        peopleInvolved: (json['people_involved'] as List? ?? const [])
-            .whereType<String>()
-            .toList(),
-        advanceNotificationMinutes:
-            (json['advance_notification_minutes'] as List? ?? const [])
-                .whereType<num>()
-                .map((item) => item.toInt())
-                .toList(),
-        recurrence: ReminderRecurrence.values.firstWhere(
-          (item) => item.name == json['recurrence_rule'],
-          orElse: () => ReminderRecurrence.none,
-        ),
-        recurrenceDays: (json['recurrence_days'] as List? ?? const [])
+    id: json['id'] as String? ?? '',
+    text: json['title'] as String? ?? json['text'] as String? ?? '',
+    description: json['description'] as String? ?? '',
+    kind: ReminderKind.values.firstWhere(
+      (item) => item.name == json['event_type'],
+      orElse: () => ReminderKind.task,
+    ),
+    category: ReminderCategory.values.firstWhere(
+      (item) => item.name == json['category'],
+      orElse: () => ReminderCategory.personal,
+    ),
+    scheduledAt: DateTime.tryParse(
+      (json['scheduled_at'] ?? json['due_at']) as String? ?? '',
+    ),
+    location: json['location'] as String? ?? '',
+    peopleInvolved: (json['people_involved'] as List? ?? const [])
+        .whereType<String>()
+        .toList(),
+    advanceNotificationMinutes:
+        (json['advance_notification_minutes'] as List? ?? const [])
             .whereType<num>()
             .map((item) => item.toInt())
             .toList(),
-        priority: json['priority'] as bool? ?? false,
-        done: json['is_completed'] as bool? ?? json['done'] as bool? ?? false,
-        active: json['is_active'] as bool? ?? true,
-        notificationEnabled: json['notification_enabled'] as bool? ?? true,
-        snoozedUntil: DateTime.tryParse(json['snoozed_until'] as String? ?? ''),
-        snoozedOccurrenceKey: json['snoozed_occurrence_key'] as String?,
-        completedOccurrenceKeys:
-            (json['completed_occurrences'] as List? ?? const [])
-                .whereType<String>()
-                .toSet(),
-        createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
-        updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
-      );
+    recurrence: ReminderRecurrence.values.firstWhere(
+      (item) => item.name == json['recurrence_rule'],
+      orElse: () => ReminderRecurrence.none,
+    ),
+    recurrenceDays: (json['recurrence_days'] as List? ?? const [])
+        .whereType<num>()
+        .map((item) => item.toInt())
+        .toList(),
+    priority: json['priority'] as bool? ?? false,
+    done: json['is_completed'] as bool? ?? json['done'] as bool? ?? false,
+    active: json['is_active'] as bool? ?? true,
+    notificationEnabled: json['notification_enabled'] as bool? ?? true,
+    snoozedUntil: DateTime.tryParse(json['snoozed_until'] as String? ?? ''),
+    snoozedOccurrenceKey: json['snoozed_occurrence_key'] as String?,
+    completedOccurrenceKeys:
+        (json['completed_occurrences'] as List? ?? const [])
+            .whereType<String>()
+            .toSet(),
+    createdAt: DateTime.tryParse(json['created_at'] as String? ?? ''),
+    updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
+  );
 
   static String _dateKey(DateTime date) =>
       '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
@@ -316,38 +332,37 @@ class MedicationRecord {
     String? notes,
     List<MedicationLog>? logs,
     DateTime? updatedAt,
-  }) =>
-      MedicationRecord(
-        id: id,
-        name: name ?? this.name,
-        dosage: dosage ?? this.dosage,
-        instructions: instructions ?? this.instructions,
-        frequency: frequency ?? this.frequency,
-        scheduledTimes: scheduledTimes ?? this.scheduledTimes,
-        startDate: startDate ?? this.startDate,
-        endDate: endDate ?? this.endDate,
-        prescribingClinician: prescribingClinician ?? this.prescribingClinician,
-        refillReminderDate: refillReminderDate ?? this.refillReminderDate,
-        notes: notes ?? this.notes,
-        logs: logs ?? this.logs,
-        updatedAt: updatedAt ?? this.updatedAt,
-      );
+  }) => MedicationRecord(
+    id: id,
+    name: name ?? this.name,
+    dosage: dosage ?? this.dosage,
+    instructions: instructions ?? this.instructions,
+    frequency: frequency ?? this.frequency,
+    scheduledTimes: scheduledTimes ?? this.scheduledTimes,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate ?? this.endDate,
+    prescribingClinician: prescribingClinician ?? this.prescribingClinician,
+    refillReminderDate: refillReminderDate ?? this.refillReminderDate,
+    notes: notes ?? this.notes,
+    logs: logs ?? this.logs,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'name': name,
-        'dosage': dosage,
-        'instructions': instructions,
-        'frequency': frequency.name,
-        'scheduled_times': scheduledTimes,
-        'start_date': startDate?.toIso8601String(),
-        'end_date': endDate?.toIso8601String(),
-        'prescribing_clinician': prescribingClinician,
-        'refill_reminder_date': refillReminderDate?.toIso8601String(),
-        'notes': notes,
-        'logs': logs.map((item) => item.toJson()).toList(),
-        'updated_at': updatedAt?.toIso8601String(),
-      };
+    'id': id,
+    'name': name,
+    'dosage': dosage,
+    'instructions': instructions,
+    'frequency': frequency.name,
+    'scheduled_times': scheduledTimes,
+    'start_date': startDate?.toIso8601String(),
+    'end_date': endDate?.toIso8601String(),
+    'prescribing_clinician': prescribingClinician,
+    'refill_reminder_date': refillReminderDate?.toIso8601String(),
+    'notes': notes,
+    'logs': logs.map((item) => item.toJson()).toList(),
+    'updated_at': updatedAt?.toIso8601String(),
+  };
 
   factory MedicationRecord.fromJson(Map<String, Object?> json) =>
       MedicationRecord(
@@ -366,13 +381,15 @@ class MedicationRecord {
         startDate: DateTime.tryParse(json['start_date'] as String? ?? ''),
         endDate: DateTime.tryParse(json['end_date'] as String? ?? ''),
         prescribingClinician: json['prescribing_clinician'] as String? ?? '',
-        refillReminderDate:
-            DateTime.tryParse(json['refill_reminder_date'] as String? ?? ''),
+        refillReminderDate: DateTime.tryParse(
+          json['refill_reminder_date'] as String? ?? '',
+        ),
         notes: json['notes'] as String? ?? '',
         logs: (json['logs'] as List? ?? const [])
             .whereType<Map>()
-            .map((item) =>
-                MedicationLog.fromJson(Map<String, Object?>.from(item)))
+            .map(
+              (item) => MedicationLog.fromJson(Map<String, Object?>.from(item)),
+            )
             .toList(),
         updatedAt: DateTime.tryParse(json['updated_at'] as String? ?? ''),
       );
@@ -397,27 +414,29 @@ class MedicationLog {
   final DateTime? snoozedUntil;
 
   Map<String, Object?> toJson() => {
-        'id': id,
-        'scheduled_at': scheduledAt.toIso8601String(),
-        'status': status.name,
-        'confirmed_at': confirmedAt.toIso8601String(),
-        'notes': notes,
-        'snoozed_until': snoozedUntil?.toIso8601String(),
-      };
+    'id': id,
+    'scheduled_at': scheduledAt.toIso8601String(),
+    'status': status.name,
+    'confirmed_at': confirmedAt.toIso8601String(),
+    'notes': notes,
+    'snoozed_until': snoozedUntil?.toIso8601String(),
+  };
 
   factory MedicationLog.fromJson(Map<String, Object?> json) => MedicationLog(
-        id: json['id'] as String? ?? '',
-        scheduledAt: DateTime.tryParse(json['scheduled_at'] as String? ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-        status: MedicationLogStatus.values.firstWhere(
-          (item) => item.name == json['status'],
-          orElse: () => MedicationLogStatus.skipped,
-        ),
-        confirmedAt: DateTime.tryParse(json['confirmed_at'] as String? ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0),
-        notes: json['notes'] as String? ?? '',
-        snoozedUntil: DateTime.tryParse(json['snoozed_until'] as String? ?? ''),
-      );
+    id: json['id'] as String? ?? '',
+    scheduledAt:
+        DateTime.tryParse(json['scheduled_at'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+    status: MedicationLogStatus.values.firstWhere(
+      (item) => item.name == json['status'],
+      orElse: () => MedicationLogStatus.skipped,
+    ),
+    confirmedAt:
+        DateTime.tryParse(json['confirmed_at'] as String? ?? '') ??
+        DateTime.fromMillisecondsSinceEpoch(0),
+    notes: json['notes'] as String? ?? '',
+    snoozedUntil: DateTime.tryParse(json['snoozed_until'] as String? ?? ''),
+  );
 }
 
 @immutable
@@ -482,7 +501,8 @@ String? findConfirmedRelationship({
     final contactPhone = contact.phone.replaceAll(RegExp(r'\s+'), '');
     final phoneMatches =
         normalizedPhone.isNotEmpty && contactPhone == normalizedPhone;
-    final nameMatches = normalizedName.isNotEmpty &&
+    final nameMatches =
+        normalizedName.isNotEmpty &&
         contact.name.trim().toLowerCase() == normalizedName;
     if (phoneMatches || nameMatches) {
       return rel;

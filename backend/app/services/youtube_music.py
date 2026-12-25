@@ -5,9 +5,12 @@ from datetime import datetime, timedelta, timezone
 from collections import defaultdict, deque
 from uuid import uuid4
 
+import logging
 import httpx
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 from app.schemas import MusicSearchResponse, MusicVideo
 
 YOUTUBE_API = "https://youtube.googleapis.com/youtube/v3"
@@ -19,11 +22,15 @@ class MusicApiError(Exception):
     pass
 
 
+class UnverifiedPhoneError(PermissionError):
+    pass
+
+
 async def authenticate_user(access_token: str | None) -> str:
+    if not access_token:
+        raise PermissionError("Sign in to use Smriti.")
     if not settings.supabase_url or not settings.supabase_publishable_key:
         raise MusicApiError("Supabase authentication is not configured on the API.")
-    if not access_token:
-        raise PermissionError("Sign in to search music.")
     try:
         async with httpx.AsyncClient(timeout=8) as client:
             response = await client.get(
@@ -35,9 +42,12 @@ async def authenticate_user(access_token: str | None) -> str:
             )
         if response.status_code != 200:
             raise PermissionError("Your session has expired. Sign in again.")
-        user_id = response.json().get("id")
+        user = response.json()
+        user_id = user.get("id")
         if not isinstance(user_id, str) or not user_id:
             raise PermissionError("Your session could not be verified.")
+        if not user.get("phone_confirmed_at"):
+            raise UnverifiedPhoneError("Verify your phone number to use Smriti.")
         return user_id
     except (httpx.HTTPError, ValueError) as exc:
         raise MusicApiError("Could not verify your account right now.") from exc
@@ -51,6 +61,11 @@ def check_user_limit(user_id: str) -> None:
     if len(calls) >= 20:
         raise PermissionError("Please wait a minute before searching again.")
     calls.append(now)
+
+
+def check_guest_limit(client_ip: str) -> None:
+    """Apply a short in-memory quota to stateless guest music lookups."""
+    check_user_limit(f"guest:{client_ip}")
 
 
 def _video(row: dict) -> MusicVideo | None:
@@ -237,7 +252,7 @@ async def refresh_stale_favorite_snapshots() -> int:
 
 
 async def delete_user_account(user_id: str) -> None:
-    """Remove private uploaded files before deleting the cascading auth row."""
+    """Remove user data and notify owners of Circles the user belonged to."""
     if not (settings.supabase_url and settings.supabase_service_role_key):
         raise MusicApiError("Account deletion is not configured on the API.")
     base = settings.supabase_url.rstrip("/")
@@ -247,6 +262,60 @@ async def delete_user_account(user_id: str) -> None:
         "Content-Type": "application/json",
     }
     async with httpx.AsyncClient(timeout=30) as client:
+        circle_rows: list[dict] = []
+        try:
+            memberships = await client.get(
+                f"{base}/rest/v1/family_circle_members",
+                headers=admin_headers,
+                params={
+                    "user_id": f"eq.{user_id}",
+                    "select": "circle:family_circles(id,name,owner_id)",
+                },
+            )
+            memberships.raise_for_status()
+            circle_rows = [
+                row["circle"]
+                for row in memberships.json()
+                if isinstance(row, dict) and isinstance(row.get("circle"), dict)
+            ]
+        except (httpx.HTTPError, ValueError, TypeError):
+            logger.warning("Could not read Circle membership before account deletion")
+
+        deleted_name = "A Circle member"
+        try:
+            profile = await client.get(
+                f"{base}/rest/v1/profiles",
+                headers=admin_headers,
+                params={"id": f"eq.{user_id}", "select": "display_name", "limit": "1"},
+            )
+            profile.raise_for_status()
+            profiles = profile.json()
+            if profiles and profiles[0].get("display_name"):
+                deleted_name = str(profiles[0]["display_name"]).strip() or deleted_name
+        except (httpx.HTTPError, ValueError, TypeError, IndexError):
+            pass
+
+        circle_owners: dict[str, dict[str, str]] = {}
+        for circle in circle_rows:
+            owner_id = circle.get("owner_id")
+            if not owner_id or owner_id == user_id:
+                continue
+            owner = circle_owners.setdefault(str(owner_id), {"circles": ""})
+            circle_name = str(circle.get("name") or "your Circle")
+            owner["circles"] = ", ".join(filter(None, [owner["circles"], circle_name]))
+        owner_phones: dict[str, str] = {}
+        for owner_id in circle_owners:
+            try:
+                owner_response = await client.get(
+                    f"{base}/auth/v1/admin/users/{owner_id}", headers=admin_headers
+                )
+                owner_response.raise_for_status()
+                phone = owner_response.json().get("phone")
+                if isinstance(phone, str) and phone:
+                    owner_phones[owner_id] = phone
+            except (httpx.HTTPError, ValueError, TypeError):
+                logger.warning("Could not load Circle owner phone for deletion notice")
+
         removed = await client.post(
             f"{base}/rest/v1/rpc/delete_smriti_user_storage",
             headers=admin_headers,
@@ -258,3 +327,45 @@ async def delete_user_account(user_id: str) -> None:
             headers=admin_headers,
         )
         response.raise_for_status()
+
+        for owner_id, owner in circle_owners.items():
+            circle_names = owner["circles"]
+            body = (
+                f"{deleted_name} deleted their Smriti account. Their access to "
+                f"{circle_names} has ended."
+            )
+            try:
+                saved = await client.post(
+                    f"{base}/rest/v1/app_notifications",
+                    headers={**admin_headers, "Prefer": "return=minimal"},
+                    json={
+                        "recipient_id": owner_id,
+                        "notification_type": "circle_member_account_deleted",
+                        "title": "A Circle member deleted their account",
+                        "body": body,
+                    },
+                )
+                saved.raise_for_status()
+            except httpx.HTTPError:
+                logger.exception("Could not save Circle account deletion notification")
+
+            if not (
+                settings.twilio_account_sid
+                and settings.twilio_auth_token
+                and settings.twilio_from_number
+                and owner_id in owner_phones
+            ):
+                continue
+            try:
+                sms = await client.post(
+                    f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages.json",
+                    auth=(settings.twilio_account_sid, settings.twilio_auth_token),
+                    data={
+                        "From": settings.twilio_from_number,
+                        "To": owner_phones[owner_id],
+                        "Body": body,
+                    },
+                )
+                sms.raise_for_status()
+            except httpx.HTTPError:
+                logger.exception("Could not send Circle account deletion SMS")

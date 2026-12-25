@@ -6,6 +6,7 @@ build/
 coverage/
 .venv/
 backend/.env
+mobile/.env
 __pycache__/
 *.py[cod]
 .pytest_cache/

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/seasonal_assets.dart';
 
 class ChatInputBar extends StatelessWidget {
   const ChatInputBar({
@@ -22,7 +23,7 @@ class ChatInputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const glowColor = Color(0xFFFFF4D2);
+    const glowColor = AppTheme.bottomBarGold;
     return TapRegion(
       onTapOutside: (_) {
         if (focusNode.hasFocus) {
@@ -35,13 +36,10 @@ class ChatInputBar extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(32),
-          border: Border.all(
-            color: glowColor,
-            width: 2,
-          ),
+          border: Border.all(color: glowColor, width: 2),
           boxShadow: [
             BoxShadow(
-              color: glowColor.withValues(alpha: hasFocus ? 0.95 : 0.7),
+              color: glowColor.withValues(alpha: hasFocus ? 0.55 : 0.35),
               blurRadius: hasFocus ? 22 : 16,
               spreadRadius: hasFocus ? 2 : 1,
               offset: const Offset(0, 2),
@@ -53,75 +51,94 @@ class ChatInputBar extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: 'Add',
-              onPressed: () => focusNode.requestFocus(),
-              icon: const Icon(Icons.add, size: AppTheme.standardIconSize),
-            ),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                autofocus: autofocus,
-                cursorColor: AppTheme.ink,
-                style: const TextStyle(
-                  fontSize: 20,
-                  color: AppTheme.ink,
-                ),
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => onSubmitted(),
-                decoration: const InputDecoration(
-                  hintText: 'Ask Smriti',
-                  hintStyle: TextStyle(
-                    fontSize: 20,
-                    color: Color(0xFF7A736D),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 320;
+            return Row(
+              children: [
+                if (!compact)
+                  IconButton(
+                    tooltip: 'Add',
+                    onPressed: () => focusNode.requestFocus(),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    icon: const Icon(
+                      Icons.add,
+                      size: AppTheme.standardIconSize,
+                    ),
                   ),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 12,
-                  ),
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Voice input',
-              onPressed: () {},
-              icon: const Icon(
-                Icons.mic_none,
-                size: AppTheme.standardIconSize,
-              ),
-            ),
-            if (hasText) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: 'Submit',
-                child: Material(
-                  color: AppTheme.bottomBarGold,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    hoverColor: AppTheme.goldHover,
-                    onTap: onSubmitted,
-                    child: const Padding(
-                      padding: EdgeInsets.all(10),
-                      child: Icon(
-                        Icons.arrow_upward,
-                        size: AppTheme.standardIconSize,
-                        color: AppTheme.ink,
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    focusNode: focusNode,
+                    autofocus: autofocus,
+                    cursorColor: AppTheme.ink,
+                    style: const TextStyle(fontSize: 20, color: AppTheme.ink),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSubmitted(),
+                    decoration: const InputDecoration(
+                      hintText: 'Ask Smriti',
+                      hintStyle: TextStyle(
+                        fontSize: 20,
+                        color: Color(0xFF7A736D),
+                      ),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ],
+                if (!compact)
+                  IconButton(
+                    tooltip: 'Voice input',
+                    onPressed: () {},
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(4),
+                    constraints: const BoxConstraints(
+                      minWidth: 40,
+                      minHeight: 40,
+                    ),
+                    icon: const Icon(
+                      Icons.mic_none,
+                      size: AppTheme.standardIconSize,
+                    ),
+                  ),
+                if (hasText) ...[
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: 'Submit',
+                    child: Material(
+                      color: AppTheme.bottomBarGold,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        hoverColor: AppTheme.goldHover,
+                        onTap: onSubmitted,
+                        child: const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: Icon(
+                            Icons.arrow_upward,
+                            size: AppTheme.standardIconSize,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -140,10 +157,18 @@ class ChatPromptSection extends StatelessWidget {
     required this.onModeChanged,
     required this.onFillStarter,
     required this.onSubmitted,
+    this.suggestions = const [
+      'Create a reminder',
+      'Plan an activity for me',
+      'Add a medication',
+      'Play my favorite songs',
+    ],
+    this.onSuggestionTap,
     this.autofocus = false,
     this.inputOpacity = 1.0,
     this.emergeProgress = 1.0,
     this.showGreeting = true,
+    this.showCompanionImage = true,
   });
 
   final String displayName;
@@ -155,10 +180,13 @@ class ChatPromptSection extends StatelessWidget {
   final ValueChanged<String> onModeChanged;
   final VoidCallback onFillStarter;
   final VoidCallback onSubmitted;
+  final List<String> suggestions;
+  final ValueChanged<String>? onSuggestionTap;
   final bool autofocus;
   final double inputOpacity;
   final double emergeProgress;
   final bool showGreeting;
+  final bool showCompanionImage;
 
   @override
   Widget build(BuildContext context) {
@@ -177,20 +205,20 @@ class ChatPromptSection extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Semantics(
-                    image: true,
-                    label: 'Smriti companion',
-                    child: const _FloatingCompanionImage(),
-                  ),
+                  if (showCompanionImage)
+                    Semantics(
+                      image: true,
+                      label: 'Smriti companion',
+                      child: const _FloatingCompanionImage(),
+                    ),
                   if (showGreeting) ...[
                     const SizedBox(height: 10),
                     Text(
                       'Hello, $displayName!',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context)
-                          .textTheme
-                          .headlineMedium
-                          ?.copyWith(fontSize: 34),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.headlineMedium?.copyWith(fontSize: 34),
                     ),
                     const SizedBox(height: 14),
                   ] else
@@ -200,9 +228,7 @@ class ChatPromptSection extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       backgroundColor: AppTheme.goldSoft,
                       foregroundColor: AppTheme.ink,
-                      side: const BorderSide(
-                        color: AppTheme.bottomBarGold,
-                      ),
+                      side: const BorderSide(color: AppTheme.bottomBarGold),
                       minimumSize: const Size(0, 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 20,
@@ -239,26 +265,44 @@ class ChatPromptSection extends StatelessWidget {
               opacity: emergeProgress,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const SizedBox(height: 18),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _ModePill(
-                        label: 'Chat',
-                        selected: selectedMode == 'Chat',
-                        onTap: () => onModeChanged('Chat'),
+                  const SizedBox(height: 16),
+                  for (final suggestion in suggestions.take(4)) ...[
+                    OutlinedButton(
+                      onPressed: () {
+                        if (onSuggestionTap != null) {
+                          onSuggestionTap!(suggestion);
+                        } else {
+                          controller.text = suggestion;
+                          controller.selection = TextSelection.fromPosition(
+                            TextPosition(offset: controller.text.length),
+                          );
+                          focusNode.requestFocus();
+                        }
+                      },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: const Color(0xFFEAF3FF),
+                        foregroundColor: AppTheme.ink,
+                        side: const BorderSide(color: Color(0xFF7EB0F5)),
+                        minimumSize: const Size(0, 47),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 19,
+                          vertical: 9,
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _ModePill(
-                        label: 'Task',
-                        selected: selectedMode == 'Task',
-                        onTap: () => onModeChanged('Task'),
+                      child: Text(
+                        suggestion,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: AppTheme.buttonFontSize - 1,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 4),
                   Text(
                     'I’m here whenever you’d like to talk.',
                     textAlign: TextAlign.center,
@@ -297,54 +341,19 @@ class _FloatingCompanionImageState extends State<_FloatingCompanionImage>
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _floatController,
-        child: Image.asset(
-          'assets/images/smriti_neutral.png',
-          width: 68,
-          height: 68,
-          fit: BoxFit.contain,
-        ),
-        builder: (context, child) => Transform.translate(
-          offset: Offset(
-              0, -4.5 * Curves.easeInOut.transform(_floatController.value)),
-          child: child,
-        ),
-      );
-}
-
-class _ModePill extends StatelessWidget {
-  const _ModePill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: onTap,
-      style: TextButton.styleFrom(
-        backgroundColor: selected ? AppTheme.bottomBarGold : Colors.transparent,
-        foregroundColor: AppTheme.ink,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-        shape: const StadiumBorder(),
-      ).copyWith(
-        animationDuration: Duration.zero,
-        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    animation: _floatController,
+    child: Image.asset(
+      SeasonalAssets.chatLanding,
+      width: 68,
+      height: 68,
+      fit: BoxFit.contain,
+    ),
+    builder: (context, child) => Transform.translate(
+      offset: Offset(
+        0,
+        -4.5 * Curves.easeInOut.transform(_floatController.value),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: AppTheme.buttonFontSize,
-          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-          color: AppTheme.ink,
-        ),
-      ),
-    );
-  }
+      child: child,
+    ),
+  );
 }
