@@ -1,8 +1,8 @@
 <div align="center">
 
-  <img width="1920" height="451" alt="image" src="https://github.com/user-attachments/assets/f82ac0ec-eb82-4467-a9d0-abf99dc96c7d" />
+  <img width="1920" height="483" alt="image" src="https://github.com/user-attachments/assets/ebfa8bc4-b074-4a47-9ac3-7a03ac2bbadd" />
 
-  ## Multilingual AI companion helping seniors & people living with memory difficulties/dementia through voice interactions, personalized experiences, contact and photo recognition, and activities.
+  ## Multilingual AI companion helping seniors & people living with memory difficulties through voice interactions, personalized experiences, contact and photo recognition, and activities.
 
 </div>
 
