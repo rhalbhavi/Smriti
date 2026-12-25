@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+flutter_version="${SMRITI_FLUTTER_VERSION:-3.50.4}"
+flutter_sdk_dir="${SMRITI_FLUTTER_SDK_DIR:-/tmp/smriti-flutter-sdk}"
+archive_path="/tmp/smriti-flutter-${flutter_version}.tar.xz"
+archive_url="https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${flutter_version}-stable.tar.xz"
+
+if [[ ! -x "$flutter_sdk_dir/bin/flutter" ]]; then
+  echo "Installing Flutter $flutter_version for the Vercel web build..."
+  curl --fail --location --silent --show-error "$archive_url" --output "$archive_path"
+  mkdir -p "$(dirname "$flutter_sdk_dir")"
+  rm -rf "$flutter_sdk_dir" /tmp/flutter
+  tar -xJf "$archive_path" -C /tmp
+  mv /tmp/flutter "$flutter_sdk_dir"
+  rm -f "$archive_path"
+fi
+
+"$flutter_sdk_dir/bin/flutter" config --enable-web
+"$flutter_sdk_dir/bin/flutter" precache --web

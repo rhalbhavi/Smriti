@@ -7,6 +7,8 @@ coverage/
 .venv/
 backend/.env
 mobile/.env
+.vercel/
+*.gguf
 __pycache__/
 *.py[cod]
 .pytest_cache/

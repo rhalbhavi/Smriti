@@ -4,6 +4,12 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mobile_dir="$repo_root/mobile"
 config_file="$mobile_dir/.env"
+flutter_sdk_dir="${SMRITI_FLUTTER_SDK_DIR:-/tmp/smriti-flutter-sdk}"
+
+if [[ -x "$flutter_sdk_dir/bin/flutter" ]]; then
+  PATH="$flutter_sdk_dir/bin:$PATH"
+  export PATH
+fi
 
 # Keep CI/Vercel variables authoritative; use mobile/.env as the local fallback.
 supabase_url_from_env="${SUPABASE_URL-}"

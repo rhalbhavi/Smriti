@@ -21,7 +21,7 @@ The shared wrapper passes Supabase settings into every Flutter build, including 
 ./scripts/flutter_with_supabase.sh build web --release
 ```
 
-For Vercel, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the Development, Preview, and Production environments in Project Settings. Set the build command to `./scripts/flutter_with_supabase.sh build web --release` and the output directory to `mobile/build/web`. The Vercel build image must have the Flutter SDK version required by `mobile/pubspec.yaml` installed. The same wrapper reads Vercel's build-time environment values and fails the deployment if either is absent; redeploy after adding or changing variables because Flutter embeds them in the web bundle.
+For Vercel, create a separate project for the Flutter site so the existing FastAPI project stays intact. Set its Root Directory to `mobile` and Framework Preset to `Other`; `mobile/vercel.json` supplies the Flutter SDK install step, web build command, SPA rewrite, and output directory. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to Development, Preview, and Production. The build stops if either is missing. Redeploy after adding or changing variables because Flutter embeds them in the web bundle.
 
 For CI builds, expose those same two environment variables to the build job and call the wrapper for `run`, `build apk`, `build appbundle`, or `build web`. Direct `flutter run` / `flutter build` commands bypass this check and can still produce an unconfigured build. Apply the SQL migrations in `../supabase/migrations/` to the Supabase project before using cloud records.
 

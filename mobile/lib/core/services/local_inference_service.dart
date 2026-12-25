@@ -234,7 +234,7 @@ class LocalInferenceService extends ChangeNotifier implements AIModelAdapter {
 
   Future<String> _bundledModelPath() async {
     if (kIsWeb) {
-      return Uri.base.resolve('assets/$_modelAsset').toString();
+      return 'https://huggingface.co/$modelRepo/resolve/$modelRevision/$_modelFile';
     }
     final root = await getApplicationSupportDirectory();
     final directory = Directory('${root.path}/smriti-models');
