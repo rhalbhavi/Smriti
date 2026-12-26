@@ -47,6 +47,10 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   generate: true
+  fonts:
+    - family: AnekDevanagari
+      fonts:
+        - asset: assets/fonts/AnekDevanagari.ttf
   assets:
     - assets/images/
     - assets/images/chat/

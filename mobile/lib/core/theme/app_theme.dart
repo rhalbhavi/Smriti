@@ -25,6 +25,7 @@ abstract final class AppTheme {
 
   static ThemeData get light => ThemeData(
     useMaterial3: true,
+    fontFamily: 'AnekDevanagari',
     scaffoldBackgroundColor: screenTint,
     hoverColor: bottomBarGold.withValues(alpha: 0.25),
     highlightColor: bottomBarGold.withValues(alpha: 0.35),
