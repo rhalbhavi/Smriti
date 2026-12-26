@@ -127,17 +127,6 @@ class _RemindersScreenState extends State<RemindersScreen> {
     super.dispose();
   }
 
-  @override
-  void didUpdateWidget(covariant RemindersScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.reminders != widget.reminders) {
-      _reminders = [...widget.reminders];
-    }
-    if (oldWidget.medications != widget.medications) {
-      _medications = [...widget.medications];
-    }
-  }
-
   void _publishReminders(List<ReminderRecord> next) {
     setState(() => _reminders = next);
     widget.onRemindersChanged?.call(next);
