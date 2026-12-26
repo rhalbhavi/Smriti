@@ -598,7 +598,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .toList();
     final children = <Widget>[
       for (final item in visible) _homeUpcomingRow(context, item),
-      for (final reminder in undated) _homeUndatedRow(reminder),
+      for (final reminder in undated) _homeUndatedRow(context, reminder),
     ];
     return _QuickAccessCard(
       icon: Icons.event_note_outlined,
@@ -615,7 +615,7 @@ class _HomeScreenState extends State<HomeScreen> {
     BuildContext context,
     UpcomingReminderItem item,
   ) => SizedBox(
-    height: 48,
+    height: 52,
     child: Row(
       children: [
         Icon(
@@ -634,16 +634,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 item.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
+                style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
               ),
               Text(
-                '${TimeOfDay.fromDateTime(item.dueAt).format(context)} · ${item.isMedication ? 'Medication' : 'Reminder'}',
+                '${_homeUpcomingDate(item.dueAt)} · ${TimeOfDay.fromDateTime(item.dueAt).format(context)} · ${item.isMedication ? 'Medication' : 'Reminder'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11),
+                style: Theme.of(context).listTileTheme.subtitleTextStyle,
               ),
             ],
           ),
@@ -670,8 +669,32 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
   );
 
-  Widget _homeUndatedRow(ReminderRecord reminder) => SizedBox(
-    height: 40,
+  String _homeUpcomingDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final today = DateUtils.dateOnly(DateTime.now());
+    final daysAway = DateUtils.dateOnly(date).difference(today).inDays;
+    final monthDay = '${date.day} ${months[date.month - 1]}';
+    if (daysAway == 0) return 'Today, $monthDay';
+    if (daysAway == 1) return 'Tomorrow, $monthDay';
+    if (daysAway == 2) return 'Day After Tomorrow, $monthDay';
+    return date.year == today.year ? monthDay : '$monthDay ${date.year}';
+  }
+
+  Widget _homeUndatedRow(BuildContext context, ReminderRecord reminder) => SizedBox(
+    height: 48,
     child: Row(
       children: [
         const Icon(Icons.notifications_none, size: 19),
@@ -681,7 +704,9 @@ class _HomeScreenState extends State<HomeScreen> {
             reminder.text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         IconButton(

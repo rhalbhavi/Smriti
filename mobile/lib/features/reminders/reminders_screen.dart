@@ -13,12 +13,14 @@ class RemindersScreen extends StatefulWidget {
     this.onRemindersChanged,
     this.medications = const [],
     this.onMedicationsChanged,
+    this.onOpenCalendar,
   });
 
   final List<ReminderRecord> reminders;
   final ValueChanged<List<ReminderRecord>>? onRemindersChanged;
   final List<MedicationRecord> medications;
   final ValueChanged<List<MedicationRecord>>? onMedicationsChanged;
+  final VoidCallback? onOpenCalendar;
 
   @override
   State<RemindersScreen> createState() => _RemindersScreenState();
@@ -180,19 +182,31 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final today = DateTime.now();
     final monday = DateTime(today.year, today.month, today.day)
         .subtract(Duration(days: today.weekday - DateTime.monday));
-    return Card(
-      color: Colors.white,
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(children: [
-          for (var offset = 0; offset < 7; offset++)
-            Expanded(
-              child: _weekDayButton(monday.add(Duration(days: offset))),
-            ),
-        ]),
-      ),
+    return Column(
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: widget.onOpenCalendar,
+            icon: const Icon(Icons.calendar_month_outlined, size: 18),
+            label: const Text('See Full Calendar'),
+          ),
+        ),
+        Card(
+          color: Colors.white,
+          elevation: 1,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              for (var offset = 0; offset < 7; offset++)
+                Expanded(
+                  child: _weekDayButton(monday.add(Duration(days: offset))),
+                ),
+            ]),
+          ),
+        ),
+      ],
     );
   }
 
@@ -360,7 +374,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(reminder.text,
                 style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                     decoration: completed ? TextDecoration.lineThrough : null)),
             if (reminder.description.isNotEmpty)
@@ -375,7 +389,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
             const SizedBox(height: 3),
             Text(
                 '${_time(reminder.scheduledAt)} · ${_kindLabel(reminder.kind)} · ${_categoryLabel(reminder.category)} · $recurrence${_advanceLabel(reminder)}',
-                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                style: const TextStyle(fontSize: 16, color: Colors.black54)),
           ]),
         )),
         if (completed)
@@ -514,8 +528,8 @@ class _RemindersScreenState extends State<RemindersScreen> {
             child: Icon(_upcomingIcon(item), color: AppTheme.ink)),
         title: Text(item.title,
             style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(
-            '${_date(item.dueAt)} · ${_time(item.dueAt)} · ${item.isMedication ? 'Medication' : _kindLabel(item.kind)}${item.dosage.isEmpty ? '' : ' · ${item.dosage}'}${item.instructions.isEmpty ? '' : ' · ${item.instructions}'}${item.location.isEmpty ? '' : ' · ${item.location}'}${item.peopleInvolved.isEmpty ? '' : ' · With ${item.peopleInvolved.join(', ')}'}'),
+            subtitle: Text(
+                '${_upcomingDate(item.dueAt)} · ${_time(item.dueAt)} · ${item.isMedication ? 'Medication' : _kindLabel(item.kind)}${item.dosage.isEmpty ? '' : ' · ${item.dosage}'}${item.instructions.isEmpty ? '' : ' · ${item.instructions}'}${item.location.isEmpty ? '' : ' · ${item.location}'}${item.peopleInvolved.isEmpty ? '' : ' · With ${item.peopleInvolved.join(', ')}'}'),
         trailing: item.isRefill
             ? const Icon(Icons.medication_outlined,
                 semanticLabel: 'Refill reminder')
@@ -712,7 +726,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
           TextField(
               controller: _reminderNotes,
               maxLines: 2,
-              decoration: _fieldDecoration('Optional notes')),
+              decoration: _fieldDecoration(
+                'Optional notes (location/address, things to bring, other requirements)',
+              )),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -765,7 +781,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           DropdownButtonFormField<ReminderRecurrence>(
             initialValue: _reminderRecurrence,
             decoration: _fieldDecoration('Repeat frequency'),
@@ -804,7 +820,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   }),
                 )
             ]),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           DropdownButtonFormField<ReminderKind>(
             initialValue: _reminderKind,
             decoration: _fieldDecoration('Type'),
@@ -829,7 +845,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
               }
             }),
           ),
-          const SizedBox(height: 11),
+          const SizedBox(height: 12),
           DropdownButtonFormField<ReminderCategory>(
             initialValue: _reminderCategory,
             decoration: _fieldDecoration('Category'),
@@ -841,7 +857,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
             onChanged: (value) =>
                 setState(() => _reminderCategory = value ?? _reminderCategory),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 2),
           if (_reminderKind != ReminderKind.task) ...[
             const SizedBox(height: 10),
             TextField(
@@ -1053,11 +1069,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppTheme.cancelButton,
                 foregroundColor: AppTheme.ink,
+                minimumSize: const Size(0, 48),
               ),
               child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: save,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+              ),
               child: Text(_editingReminder != null || _editingMedication != null
                   ? 'Save Changes'
                   : saveLabel),
@@ -1337,6 +1357,31 @@ class _RemindersScreenState extends State<RemindersScreen> {
   String _date(DateTime? date) {
     if (date == null) return 'No date';
     return '${date.day}/${date.month}/${date.year}';
+  }
+
+  String _upcomingDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final today = DateUtils.dateOnly(DateTime.now());
+    final dateOnly = DateUtils.dateOnly(date);
+    final daysAway = dateOnly.difference(today).inDays;
+    final monthDay = '${date.day} ${months[date.month - 1]}';
+    if (daysAway == 0) return 'Today, $monthDay';
+    if (daysAway == 1) return 'Tomorrow, $monthDay';
+    if (daysAway == 2) return 'Day After Tomorrow, $monthDay';
+    return date.year == today.year ? monthDay : '$monthDay ${date.year}';
   }
 
   String _time(DateTime? date) {

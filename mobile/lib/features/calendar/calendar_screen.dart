@@ -19,6 +19,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   List<CalendarEvent> _events = [];
   List<CalendarEventConflict> _conflicts = [];
   bool _loading = true;
+  DateTime _selectedDate = DateTime.now();
 
   @override
   void didUpdateWidget(covariant CalendarScreen oldWidget) {
@@ -53,7 +54,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final title = TextEditingController(text: event?.title ?? '');
     final note = TextEditingController(text: event?.note ?? '');
     var startsAt =
-        event?.startsAt ?? DateTime.now().add(const Duration(hours: 1));
+        event?.startsAt ??
+        DateTime(_selectedDate.year, _selectedDate.month, _selectedDate.day, 9);
     var endsAt = event?.endsAt;
     final result = await showDialog<CalendarEvent>(
       context: context,
@@ -288,64 +290,98 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) {
+    final dayEvents = _events
+        .where((event) => DateUtils.isSameDay(event.startsAt, _selectedDate))
+        .toList();
+    return Column(
+      children: [
         Padding(
-            padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                    child: Text('Calendar',
-                        style: Theme.of(context).textTheme.headlineMedium)),
+          padding: const EdgeInsets.fromLTRB(22, 20, 22, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Calendar',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+              ),
               IconButton(
-                  tooltip: 'Add event',
-                  onPressed: () => _edit(),
-                  icon: const Icon(Icons.add_circle_outline)),
-            ])),
+                tooltip: 'Add event',
+                onPressed: () => _edit(),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+        ),
         Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _events.isEmpty
-                    ? Center(
-                        child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.event_available_outlined,
-                                      size: 48),
-                                  const SizedBox(height: 12),
-                                  const Text(
-                                      'Your calendar is ready for events.'),
-                                  const SizedBox(height: 12),
-                                  FilledButton.icon(
-                                      onPressed: () => _edit(),
-                                      icon: const Icon(Icons.add),
-                                      label: const Text('Add event')),
-                                ])))
-                    : ListView(padding: const EdgeInsets.all(12), children: [
-                        for (final conflict in _conflicts)
-                          Card(
-                            color:
-                                Theme.of(context).colorScheme.tertiaryContainer,
-                            child: ListTile(
-                              leading: const Icon(Icons.sync_problem_outlined),
-                              title: const Text(
-                                  'Event changed on multiple devices'),
-                              subtitle: Text(conflict.localVersion.title),
-                              trailing: TextButton(
-                                onPressed: () => _reviewConflict(conflict),
-                                child: const Text('Review'),
-                              ),
-                            ),
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  children: [
+                    CalendarDatePicker(
+                      initialDate: _selectedDate,
+                      firstDate: DateTime(1900, 1, 1),
+                      lastDate: DateTime(2200, 12, 31),
+                      currentDate: DateTime.now(),
+                      onDateChanged: (date) =>
+                          setState(() => _selectedDate = date),
+                      onDisplayedMonthChanged: (date) {
+                        final maxDay = DateUtils.getDaysInMonth(
+                          date.year,
+                          date.month,
+                        );
+                        setState(() {
+                          _selectedDate = DateTime(
+                            date.year,
+                            date.month,
+                            _selectedDate.day.clamp(1, maxDay).toInt(),
+                          );
+                        });
+                      },
+                    ),
+                    for (final conflict in _conflicts)
+                      Card(
+                        color: Theme.of(context).colorScheme.tertiaryContainer,
+                        child: ListTile(
+                          leading: const Icon(Icons.sync_problem_outlined),
+                          title: const Text('Event changed on multiple devices'),
+                          subtitle: Text(conflict.localVersion.title),
+                          trailing: TextButton(
+                            onPressed: () => _reviewConflict(conflict),
+                            child: const Text('Review'),
                           ),
-                        for (final event in _events)
-                          Card(
-                              child: ListTile(
+                        ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                      child: Text(
+                        'Events on ${MaterialLocalizations.of(context).formatMediumDate(_selectedDate)}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    if (dayEvents.isEmpty)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.event_available_outlined),
+                          title: const Text('No events on this day.'),
+                          trailing: TextButton.icon(
+                            onPressed: () => _edit(),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Add event'),
+                          ),
+                        ),
+                      )
+                    else
+                      for (final event in dayEvents)
+                        Card(
+                          child: ListTile(
                             leading: const Icon(Icons.event_outlined),
                             title: Text(event.title),
                             subtitle: Text(
-                                '${MaterialLocalizations.of(context).formatMediumDate(event.startsAt)} · ${TimeOfDay.fromDateTime(event.startsAt).format(context)}${event.note.isEmpty ? '' : '\n${event.note}'}'),
+                              '${MaterialLocalizations.of(context).formatMediumDate(event.startsAt)} · ${TimeOfDay.fromDateTime(event.startsAt).format(context)}${event.note.isEmpty ? '' : '\n${event.note}'}',
+                            ),
                             isThreeLine: event.note.isNotEmpty,
                             onTap: () => _edit(event),
                             trailing: PopupMenuButton<String>(
@@ -355,14 +391,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               },
                               itemBuilder: (_) => const [
                                 PopupMenuItem(
-                                    value: 'share',
-                                    child: Text('Share with Family Circle')),
+                                  value: 'share',
+                                  child: Text('Share with Family Circle'),
+                                ),
                                 PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Delete event')),
+                                  value: 'delete',
+                                  child: Text('Delete event'),
+                                ),
                               ],
                             ),
-                          )),
-                      ])),
-      ]);
+                          ),
+                        ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
 }

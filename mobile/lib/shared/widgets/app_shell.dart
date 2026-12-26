@@ -84,8 +84,11 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+  static const _sidebarMinWidth = 264.0;
+  static const _sidebarMaxWidth = 420.0;
+
   int _selected = 0;
-  double _sidebarWidth = 264;
+  double _sidebarWidth = _sidebarMinWidth;
   bool _sidebarCollapsed = false;
   String _voiceState = 'idle';
   final SpeechToText _speechToText = SpeechToText();
@@ -1637,6 +1640,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onRemindersChanged: _updateReminders,
         medications: _medications,
         onMedicationsChanged: _updateMedications,
+        onOpenCalendar: () => _openSettingsChild('Calendar'),
       ),
       'Music' => MusicScreen(
         contacts: _contacts,
@@ -1961,7 +1965,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     behavior: HitTestBehavior.opaque,
                     onHorizontalDragUpdate: (details) => setState(
                       () => _sidebarWidth = (_sidebarWidth + details.delta.dx)
-                          .clamp(220.0, 420.0),
+                          .clamp(_sidebarMinWidth, _sidebarMaxWidth),
                     ),
                     child: SizedBox(
                       width: 12,

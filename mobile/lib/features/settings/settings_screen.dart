@@ -110,6 +110,20 @@ class SettingsScreen extends StatelessWidget {
                   initialSelection: locale,
                   enableFilter: true,
                   requestFocusOnTap: true,
+                  textStyle: Theme.of(context).listTileTheme.titleTextStyle,
+                  menuHeight: 360,
+                  alignmentOffset: const Offset(0, 50),
+                  inputDecorationTheme: const InputDecorationTheme(
+                    isDense: true,
+                    constraints: BoxConstraints(
+                      minHeight: 48,
+                      maxHeight: 48,
+                    ),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                  ),
                   hintText: 'Search or choose a language',
                   dropdownMenuEntries: [
                     for (final option in AppStrings.languageOptions)
