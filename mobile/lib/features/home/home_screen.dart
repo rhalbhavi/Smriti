@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
@@ -24,9 +23,6 @@ class HomeScreen extends StatefulWidget {
     this.onOpenPhotoAlbum,
     this.onOpenReminders,
     this.onEditReminder,
-    this.onOpenMyCircle,
-    this.primaryCaregiverName,
-    this.showSmallMoments = true,
     this.onSubmitChat,
     this.contacts = const [],
     this.reminders = const [],
@@ -43,7 +39,6 @@ class HomeScreen extends StatefulWidget {
     this.onLocationPromptHandled,
     this.onDashboardOpened,
     this.missedCallService,
-    this.pickDevicePhotos,
     this.recallService,
     this.recallStories = const [],
     this.recallSuggestionsEnabled = true,
@@ -62,9 +57,6 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onOpenPhotoAlbum;
   final VoidCallback? onOpenReminders;
   final ValueChanged<String>? onEditReminder;
-  final VoidCallback? onOpenMyCircle;
-  final String? primaryCaregiverName;
-  final bool showSmallMoments;
   final void Function(String text, String mode)? onSubmitChat;
   final List<ContactRecord> contacts;
   final List<ReminderRecord> reminders;
@@ -81,7 +73,6 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback? onLocationPromptHandled;
   final Future<void> Function()? onDashboardOpened;
   final MissedCallService? missedCallService;
-  final Future<List<Uint8List>> Function()? pickDevicePhotos;
   final GentleRecallService? recallService;
   final List<RecallStory> recallStories;
   final bool recallSuggestionsEnabled;
@@ -98,7 +89,6 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _uuid = Uuid();
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
-  final _smallMomentsController = PageController();
   bool _hasText = false;
   bool _hasFocus = false;
   String _selectedMode = 'Chat';
@@ -111,8 +101,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String? _locationStatus;
 
   late final GentleRecallService _gentleRecallService;
-  List<Uint8List> _smallMomentPhotos = const [];
-  int _smallMomentIndex = 0;
 
   @override
   void initState() {
@@ -275,36 +263,6 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _chooseSmallMomentsPhotos() async {
-    try {
-      final photos = widget.pickDevicePhotos != null
-          ? await widget.pickDevicePhotos!()
-          : await _readPickedPhotos(
-              await ImagePicker().pickMultiImage(
-                maxWidth: 1280,
-                maxHeight: 1280,
-                imageQuality: 80,
-              ),
-            );
-      if (!mounted || photos.isEmpty) return;
-      setState(() {
-        _smallMomentPhotos = photos;
-        _smallMomentIndex = 0;
-      });
-      if (_smallMomentsController.hasClients) {
-        _smallMomentsController.jumpToPage(0);
-      }
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open your photo gallery.')),
-      );
-    }
-  }
-
-  Future<List<Uint8List>> _readPickedPhotos(List<XFile> files) =>
-      Future.wait(files.map((file) => file.readAsBytes()));
-
   void _onTextChanged() {
     final next = _controller.text.trim().isNotEmpty;
     if (next != _hasText && mounted) {
@@ -322,7 +280,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _controller.removeListener(_onTextChanged);
     _focusNode.removeListener(_onFocusChanged);
-    _smallMomentsController.dispose();
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -556,54 +513,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildQuickAccessRow(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final events = _buildEventsAndRemindersCard(context);
-      final media = MediaQuery.of(context);
-      final isPhonePortrait =
-          media.orientation == Orientation.portrait &&
-          media.size.shortestSide < 600;
-      final moments = widget.showSmallMoments && !isPhonePortrait
-          ? _buildSmallMomentsCard(context)
-          : null;
-      final caregiver = widget.primaryCaregiverName;
-      final circle = caregiver == null
-          ? null
-          : _QuickAccessCard(
-              icon: Icons.people_outline,
-              tint: AppTheme.goldSoft,
-              title: 'My Circle',
-              headline: caregiver,
-              subtitle: 'Caregiver connected',
-              onTap: widget.onOpenMyCircle,
-            );
-      if (constraints.maxWidth < 340) {
-        return Column(
-          children: [
-            if (circle != null) ...[circle, const SizedBox(height: 10)],
-            events,
-            if (moments != null) ...[const SizedBox(height: 10), moments],
-          ],
-        );
-      }
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (circle != null) ...[
-              Expanded(child: circle),
-              const SizedBox(width: 10),
-            ],
-            Expanded(child: events),
-            if (moments != null) ...[
-              const SizedBox(width: 10),
-              Expanded(child: moments),
-            ],
-          ],
-        ),
-      );
-    },
-  );
+  Widget _buildQuickAccessRow(BuildContext context) =>
+      _buildEventsAndRemindersCard(context);
 
   Widget _buildEventsAndRemindersCard(BuildContext context) {
     final pending =
@@ -814,106 +725,6 @@ class _HomeScreenState extends State<HomeScreen> {
       widget.medications
           .map((entry) => entry.id == medication.id ? updated : entry)
           .toList(),
-    );
-  }
-
-  Widget _buildSmallMomentsCard(BuildContext context) {
-    return Card(
-      color: Colors.white,
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 230,
-        child: Stack(
-          children: [
-            if (_smallMomentPhotos.isEmpty)
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.photo_library_outlined, size: 28),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Small Moments',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            else ...[
-              PageView.builder(
-                controller: _smallMomentsController,
-                itemCount: _smallMomentPhotos.length,
-                onPageChanged: (index) =>
-                    setState(() => _smallMomentIndex = index),
-                itemBuilder: (context, index) => Semantics(
-                  label:
-                      'Small Moments photo ${index + 1} of ${_smallMomentPhotos.length}',
-                  child: Image.memory(
-                    _smallMomentPhotos[index],
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    errorBuilder: (_, __, ___) => const Center(
-                      child: Icon(Icons.broken_image_outlined, size: 36),
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 10,
-                left: 10,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.92),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    child: Text(
-                      'Small Moments',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ),
-              if (_smallMomentPhotos.length > 1)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 10,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(_smallMomentPhotos.length, (i) {
-                      final active = i == _smallMomentIndex;
-                      return Container(
-                        width: active ? 18 : 8,
-                        height: 8,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? AppTheme.bottomBarGold
-                              : Colors.white.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-              Positioned(
-                right: 4,
-                top: 4,
-                child: IconButton.filledTonal(
-                  tooltip: 'Choose more photos',
-                  onPressed: _chooseSmallMomentsPhotos,
-                  icon: const Icon(Icons.add_photo_alternate_outlined),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 

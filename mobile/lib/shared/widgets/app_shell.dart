@@ -1535,9 +1535,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ];
     final homePage = HomeScreen(
       userName: displayName,
-      primaryCaregiverName: _primaryCaregiverName,
-      showSmallMoments: _primaryCaregiverName == null,
-      onOpenMyCircle: () => _openSettingsChild('Family Circle'),
       promptForLocationOnOpen: !_locationPromptHandled && _locationEnabled,
       locationEnabled: _locationEnabled,
       onLocationPromptHandled: () =>
@@ -1684,7 +1681,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         backgroundColor: AppTheme.screenTint,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
-        toolbarHeight: 65,
+        toolbarHeight: 63,
         bottom: const PreferredSize(
           preferredSize: Size.fromHeight(1),
           child: SizedBox(
@@ -1694,14 +1691,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
         ),
         title: SizedBox(
-          height: 65,
+          height: 63,
           child: Row(
             children: [
               InkWell(
                 onTap: () => _openSecondary('Home'),
                 hoverColor: AppTheme.goldHover,
                 child: SizedBox(
-                  height: 65,
+                  height: 63,
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -2210,7 +2207,7 @@ class _LandscapeVoiceBar extends StatelessWidget {
     child: Container(
       color: AppTheme.bottomBarGold,
       child: SizedBox(
-        height: 72,
+        height: 70,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 4),
@@ -2291,7 +2288,7 @@ class _PrimaryBottomBar extends StatelessWidget {
     child: Container(
       color: AppTheme.bottomBarGold,
       child: SizedBox(
-        height: 72,
+        height: 70,
         child: Row(
           children: [
             Expanded(
