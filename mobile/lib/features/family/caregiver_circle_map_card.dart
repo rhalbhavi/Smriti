@@ -268,7 +268,7 @@ class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
                 trailing: IconButton(
                   tooltip: 'Centre map on ${entry.person.displayName}',
                   icon: const Icon(Icons.center_focus_strong),
-                  onPressed: _provider == null
+                  onPressed: _offlineMap == null
                       ? null
                       : () => _controller.move(entry.point, 14),
                 ),
