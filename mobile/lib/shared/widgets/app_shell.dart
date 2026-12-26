@@ -1860,6 +1860,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         ),
                         if (!_sidebarCollapsed)
                           const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16),
+                            child: Divider(
+                              height: 1,
+                              thickness: 1,
+                              color: AppTheme.cardBorder,
+                            ),
+                          ),
+                        if (!_sidebarCollapsed)
+                          const Padding(
                             padding: EdgeInsets.fromLTRB(16, 14, 8, 6),
                             child: Align(
                               alignment: Alignment.centerLeft,
@@ -1891,23 +1900,40 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 .toList(),
                           ),
                         ),
-                        if (!_sidebarCollapsed)
-                          GestureDetector(
-                            onHorizontalDragUpdate: (details) => setState(
-                              () => _sidebarWidth =
-                                  (_sidebarWidth + details.delta.dx).clamp(
-                                    220.0,
-                                    420.0,
-                                  ),
-                            ),
-                            child: const SizedBox(
-                              height: 12,
-                              child: Center(
-                                child: Icon(Icons.drag_handle, size: 16),
-                              ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (showSidebar && !_sidebarCollapsed)
+                MouseRegion(
+                  cursor: SystemMouseCursors.resizeColumn,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragUpdate: (details) => setState(
+                      () => _sidebarWidth = (_sidebarWidth + details.delta.dx)
+                          .clamp(220.0, 420.0),
+                    ),
+                    child: SizedBox(
+                      width: 12,
+                      height: double.infinity,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              width: 1,
+                              height: double.infinity,
+                              color: AppTheme.cardBorder,
                             ),
                           ),
-                      ],
+                          Icon(
+                            Icons.drag_indicator,
+                            size: 18,
+                            color: AppTheme.ink.withValues(alpha: 0.55),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

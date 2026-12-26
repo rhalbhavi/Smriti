@@ -13,7 +13,7 @@ abstract final class AppTheme {
   static const green = Color(0xFFE2F0E7);
   static const canvas = Colors.white;
   static const double standardIconSize = 24;
-  static const double navBarFontSize = 16;
+  static const double navBarFontSize = 18;
   static const double buttonFontSize = 20;
   static const double contentMaxWidth = 1480;
 

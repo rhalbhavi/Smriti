@@ -11,11 +11,13 @@ class ProfileSetupScreen extends StatefulWidget {
     required this.profile,
     required this.onComplete,
     this.initialLanguage,
+    this.saveLocallyOnly = false,
   });
 
   final UserProfile profile;
   final ValueChanged<UserProfile> onComplete;
   final String? initialLanguage;
+  final bool saveLocallyOnly;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -74,16 +76,28 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _error = null;
     });
     try {
-      final profile = await _repository.completeSetup(
-        current: widget.profile,
-        displayName: skip || _name.text.trim().isEmpty
-            ? (widget.profile.displayName.isEmpty
+      final displayName = skip || _name.text.trim().isEmpty
+          ? (widget.profile.displayName.isEmpty
                 ? 'Friend'
                 : widget.profile.displayName)
-            : _name.text.trim(),
-        language: skip ? widget.profile.preferredLanguage : _language,
-        birthday: skip ? widget.profile.birthday : _birthday,
-      );
+          : _name.text.trim();
+      final language = skip ? widget.profile.preferredLanguage : _language;
+      final birthday = skip ? widget.profile.birthday : _birthday;
+      final profile = widget.saveLocallyOnly
+          ? widget.profile.copyWith(
+              displayName: displayName,
+              birthday: birthday,
+              clearBirthday: birthday == null,
+              preferredLanguage: language,
+              setupCompleted: true,
+              updatedAt: DateTime.now().toUtc(),
+            )
+          : await _repository.completeSetup(
+              current: widget.profile,
+              displayName: displayName,
+              language: language,
+              birthday: birthday,
+            );
       widget.onComplete(profile);
     } catch (_) {
       if (mounted) {

@@ -229,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } on LocationPermissionDeniedException {
       _locationFailed(
         kIsWeb
-            ? 'Location was blocked. Allow it in the browser site controls near the address bar, then try again.'
+            ? 'Location is blocked in your browser. Choose “Always allow” for this site in the location popup, tap Done, then Retry.'
             : 'Location access was denied. Allow it in your device settings, then try again.',
       );
     } on LocationPermissionPermanentlyDeniedException {
@@ -449,11 +449,38 @@ class _HomeScreenState extends State<HomeScreen> {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 2),
-        Text(
-          MaterialLocalizations.of(context).formatFullDate(now),
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: AppTheme.ink),
+        Row(
+          children: [
+            Flexible(
+              flex: 3,
+              child: Text(
+                MaterialLocalizations.of(context).formatFullDate(now),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink),
+              ),
+            ),
+            if (_weather != null &&
+                !_weatherLoading &&
+                _weatherError == null) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.cloud_outlined, size: 16, color: AppTheme.ink),
+              const SizedBox(width: 4),
+              Flexible(
+                flex: 2,
+                child: Text(
+                  '${_weather!.locationName} · ${_weather!.temperatureCelsius}°C · ${_weather!.condition}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink),
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );
@@ -462,6 +489,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildLocationWeatherStatus(BuildContext context) {
+    if (!_weatherLoading && _weatherError == null && _weather != null) {
+      return const SizedBox.shrink();
+    }
     if (!_weatherLoading && _weatherError == null && _weather == null) {
       return const SizedBox.shrink();
     }

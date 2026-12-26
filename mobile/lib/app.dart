@@ -496,6 +496,21 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
         onAccessibilityTextScaleChanged: _setAccessibilityTextScale,
       );
     }
+    if (_localState.isGuest && !_onboarded) {
+      return ProfileSetupScreen(
+        profile: UserProfile(
+          id: 'guest',
+          displayName: _userName,
+          birthday: _localState.birthday,
+          preferredLanguage: _locale.languageCode,
+          setupCompleted: false,
+          accountMode: 'regular',
+        ),
+        initialLanguage: _locale.languageCode,
+        saveLocallyOnly: true,
+        onComplete: _completeGuestProfileSetup,
+      );
+    }
     if (_onboarded) {
       return AppShell(
         locale: _locale,
@@ -592,6 +607,36 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
     unawaited(_localStore.save(_localState));
   }
 
+  void _completeGuestProfileSetup(UserProfile profile) {
+    final birthday = profile.birthday;
+    final next = LocalAppState(
+      setupComplete: true,
+      languageSelected: true,
+      displayName: profile.displayName,
+      languageCode: profile.preferredLanguage,
+      birthday: birthday,
+      textScale: _accessibilityTextScale,
+      locationEnabled: _localState.locationEnabled,
+      isGuest: true,
+      accountMode: 'regular',
+    );
+    setState(() {
+      _localState = next;
+      _onboarded = true;
+      _languageSelected = true;
+      _userName = profile.displayName;
+      _locale = Locale(profile.preferredLanguage);
+      _dob = birthday == null
+          ? null
+          : PartialDateOfBirth(
+              year: birthday.year,
+              month: birthday.month,
+              day: birthday.day,
+            );
+    });
+    unawaited(_localStore.save(next));
+  }
+
   Future<void> _beginSignUp(String mode) async {
     final next = LocalAppState(
       setupComplete: _localState.setupComplete,
@@ -639,7 +684,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
 
   Future<void> _beginGuest() async {
     final next = LocalAppState(
-      setupComplete: true,
+      setupComplete: false,
       languageSelected: true,
       displayName: _localState.displayName,
       languageCode: _locale.languageCode,
@@ -654,7 +699,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
     setState(() {
       _localState = next;
       _languageSelected = true;
-      _onboarded = true;
+      _onboarded = false;
       _userName = next.displayName;
       _signupError = null;
       _createAccountChoice = null;
