@@ -418,7 +418,10 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
               _accessibilityTextScale,
             ),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(fontFamily: 'DMSans'),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       locale: _locale,

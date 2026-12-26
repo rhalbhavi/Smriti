@@ -1444,6 +1444,7 @@ class _MusicScreenState extends State<MusicScreen> {
   }) => InputDecoration(
     hintText: hint,
     prefixIcon: const Icon(Icons.search),
+    contentPadding: const EdgeInsets.symmetric(vertical: 15.5),
     suffixIcon: showClear
         ? IconButton(
             tooltip: 'Clear search',

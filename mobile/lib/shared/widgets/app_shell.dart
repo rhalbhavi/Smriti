@@ -2431,7 +2431,7 @@ class _BottomDestination extends StatelessWidget {
       color: selected ? AppTheme.goldSoft : Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        hoverColor: AppTheme.goldHover,
+        hoverColor: AppTheme.bottomBarGold,
         child: SizedBox.expand(
           child: Center(
             child: Column(
@@ -2487,6 +2487,7 @@ class _TopAction extends StatelessWidget {
           color: selected ? AppTheme.bottomBarGold : Colors.transparent,
           child: InkWell(
             onTap: onPressed,
+            focusColor: Colors.transparent,
             hoverColor: selected ? Colors.transparent : AppTheme.goldHover,
             highlightColor: selected
                 ? Colors.transparent
@@ -2502,7 +2503,7 @@ class _TopAction extends StatelessWidget {
               if (states.contains(WidgetState.pressed)) {
                 return AppTheme.bottomBarGold.withValues(alpha: 0.35);
               }
-              return null;
+              return Colors.transparent;
             }),
             child: SizedBox.expand(
               child: Center(

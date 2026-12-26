@@ -19,6 +19,7 @@ abstract final class AppTheme {
   static const double contentMaxWidth = 1480;
 
   static const _buttonTextStyle = TextStyle(
+    fontFamily: 'DMSans',
     fontSize: buttonFontSize,
     fontWeight: FontWeight.w600,
   );
@@ -88,7 +89,7 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w500,
         color: ink,
       ),
-    ),
+    ).apply(fontFamily: 'DMSans'),
     cardTheme: CardThemeData(
       elevation: 0,
       color: Colors.white,
@@ -102,11 +103,16 @@ abstract final class AppTheme {
       iconColor: ink,
       textColor: ink,
       titleTextStyle: TextStyle(
+        fontFamily: 'DMSans',
         fontSize: 18,
         fontWeight: FontWeight.w500,
         color: ink,
       ),
-      subtitleTextStyle: TextStyle(fontSize: 16, color: Color(0xFF5A544E)),
+      subtitleTextStyle: TextStyle(
+        fontFamily: 'DMSans',
+        fontSize: 16,
+        color: Color(0xFF5A544E),
+      ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((states) {
@@ -121,8 +127,12 @@ abstract final class AppTheme {
       fillColor: Colors.white,
       prefixIconColor: ink,
       suffixIconColor: ink,
-      hintStyle: const TextStyle(fontSize: 18, color: Color(0xFF7A736D)),
-      labelStyle: const TextStyle(fontSize: 18, color: ink),
+      hintStyle: const TextStyle(
+        fontFamily: 'DMSans',
+        fontSize: 18,
+        color: Color(0xFF7A736D),
+      ),
+      labelStyle: const TextStyle(fontFamily: 'DMSans', fontSize: 18, color: ink),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: cardBorder),
@@ -214,8 +224,13 @@ abstract final class AppTheme {
     tabBarTheme: TabBarThemeData(
       labelColor: ink,
       unselectedLabelColor: ink.withValues(alpha: 0.65),
-      labelStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      labelStyle: const TextStyle(
+        fontFamily: 'DMSans',
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
       unselectedLabelStyle: const TextStyle(
+        fontFamily: 'DMSans',
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),
@@ -243,6 +258,7 @@ abstract final class AppTheme {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         return TextStyle(
+          fontFamily: 'DMSans',
           fontSize: navBarFontSize,
           fontWeight: states.contains(WidgetState.selected)
               ? FontWeight.w600

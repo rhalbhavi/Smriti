@@ -194,11 +194,30 @@ class _RemindersScreenState extends State<RemindersScreen> {
           const SizedBox(height: 22),
           _buildWeekStrip(),
           const SizedBox(height: 16),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: _dailyCard(daily)),
-            const SizedBox(width: 12),
-            Expanded(child: _medicationCard()),
-          ]),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final portrait =
+                  MediaQuery.orientationOf(context) == Orientation.portrait;
+              if (portrait || constraints.maxWidth < 700) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _dailyCard(daily),
+                    const SizedBox(height: 12),
+                    _medicationCard(),
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _dailyCard(daily)),
+                  const SizedBox(width: 12),
+                  Expanded(child: _medicationCard()),
+                ],
+              );
+            },
+          ),
           const SizedBox(height: 16),
           _upcomingCard(upcoming),
       ]),
@@ -209,31 +228,57 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final today = DateTime.now();
     final monday = DateTime(today.year, today.month, today.day)
         .subtract(Duration(days: today.weekday - DateTime.monday));
-    return Column(
-      children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: widget.onOpenCalendar,
-            icon: const Icon(Icons.calendar_month_outlined, size: 18),
-            label: const Text('See Full Calendar'),
-          ),
-        ),
-        Card(
-          color: Colors.white,
-          elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            child: Row(children: [
-              for (var offset = 0; offset < 7; offset++)
-                Expanded(
-                  child: _weekDayButton(monday.add(Duration(days: offset))),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final portrait =
+            MediaQuery.orientationOf(context) == Orientation.portrait;
+        final medicationCardWidth = portrait || constraints.maxWidth < 700
+            ? constraints.maxWidth
+            : (constraints.maxWidth - 12) / 2;
+        final headingFontSize = medicationCardWidth < 155
+            ? 13.0
+            : medicationCardWidth < 230
+            ? 15.0
+            : 19.0;
+        return Column(
+          children: [
+            Card(
+              color: Colors.white,
+              elevation: 1,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
                 ),
-            ]),
-          ),
-        ),
-      ],
+                child: Row(children: [
+                  for (var offset = 0; offset < 7; offset++)
+                    Expanded(
+                      child: _weekDayButton(monday.add(Duration(days: offset))),
+                    ),
+                ]),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: widget.onOpenCalendar,
+                icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                label: Text(
+                  'See Full Calendar',
+                  style: TextStyle(
+                    fontSize: headingFontSize,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -356,7 +401,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
       );
 
   Widget _dailyCard(List<ReminderRecord> daily) => _card(
-        title: 'Daily Reminders',
+        title: "Today's Reminders",
         icon: Icons.checklist_rounded,
         trailing: IconButton(
             tooltip: 'Add reminder',
