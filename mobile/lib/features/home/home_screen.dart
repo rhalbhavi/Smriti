@@ -163,7 +163,12 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Use your location?'),
+        title: Text(
+          'Use your location?',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         content: const Text(
           'Allow Smara to use your device location for local weather on Home.',
         ),

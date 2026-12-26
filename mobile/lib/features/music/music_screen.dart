@@ -1780,10 +1780,7 @@ class _MusicScreenState extends State<MusicScreen> {
       if (!songs.any((song) => song.videoId == item.videoId)) songs.add(item);
     }
     if (grouped.isEmpty && groupedById.isEmpty) {
-      return _empty(
-        widget.contacts.isEmpty
-            'Songs I share with my contacts will appear here.',
-      );
+      return _empty('Songs I share with my contacts will appear here.');
     }
     return Column(
       children: [
