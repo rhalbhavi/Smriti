@@ -3,7 +3,7 @@
     "smriti_site": {
       "root": "mobile/",
       "installCommand": "bash tool/install_flutter_for_vercel.sh",
-      "buildCommand": "bash tool/flutter_with_supabase.sh build web --release",
+      "buildCommand": "bash tool/flutter_with_supabase.sh build web --release --no-wasm-dry-run",
       "outputDirectory": "build/web",
       "rewrites": [
         {
