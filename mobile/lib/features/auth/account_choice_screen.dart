@@ -71,14 +71,13 @@ class AccountChoiceScreen extends StatelessWidget {
                     child: const Text('Sign Up as Caregiver'),
                   ),
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6),
+                    padding: EdgeInsets.symmetric(vertical: 16),
                     child: Divider(
                       height: 1,
                       thickness: 1,
                       color: Color(0x338B8172),
                     ),
                   ),
-                  const SizedBox(height: 10),
                   FilledButton(
                     onPressed: onSignIn,
                     style: FilledButton.styleFrom(
