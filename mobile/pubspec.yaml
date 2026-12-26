@@ -48,6 +48,9 @@ flutter:
   uses-material-design: true
   generate: true
   fonts:
+    - family: DMSans
+      fonts:
+        - asset: assets/fonts/DMSans.ttf
     - family: AnekDevanagari
       fonts:
         - asset: assets/fonts/AnekDevanagari.ttf
