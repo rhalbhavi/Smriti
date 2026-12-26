@@ -167,6 +167,9 @@ class _MusicScreenState extends State<MusicScreen> {
   MusicLibrarySnapshot _library = const MusicLibrarySnapshot();
   bool _loading = true;
   bool _searching = false;
+  bool _querySearching = false;
+  int _musicSearchGeneration = 0;
+  Timer? _musicSearchDebounce;
   String? _searchError;
   List<MusicItem> _searchResults = const [];
   final _queryController = TextEditingController();
@@ -193,6 +196,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   @override
   void dispose() {
+    _musicSearchDebounce?.cancel();
     _queryController.dispose();
     _preferenceSearchController.dispose();
     super.dispose();
@@ -580,29 +584,210 @@ class _MusicScreenState extends State<MusicScreen> {
     _message('Added to My Library.');
   }
 
-  Future<void> _searchMusic() async {
-    final query = _queryController.text.trim();
+  void _onMusicQueryChanged(String value) {
+    _musicSearchDebounce?.cancel();
+    final generation = ++_musicSearchGeneration;
+    final query = value.trim();
     if (query.length < 2) {
-      _message('Enter a song, artist, or style to search.');
+      setState(() {
+        _querySearching = false;
+        _searchError = null;
+        _searchResults = const [];
+      });
       return;
     }
     setState(() {
-      _searching = true;
+      _querySearching = true;
+      _searchError = null;
+      _searchResults = const [];
+    });
+    _musicSearchDebounce = Timer(
+      const Duration(milliseconds: 400),
+      () => _searchMusic(query, generation),
+    );
+  }
+
+  void _clearMusicSearch() {
+    _musicSearchDebounce?.cancel();
+    ++_musicSearchGeneration;
+    _queryController.clear();
+    setState(() {
+      _querySearching = false;
+      _searchError = null;
+      _searchResults = const [];
+    });
+  }
+
+  Future<void> _searchMusic([String? requestedQuery, int? generation]) async {
+    final query = (requestedQuery ?? _queryController.text).trim();
+    if (query.length < 2 ||
+        (generation != null && generation != _musicSearchGeneration)) {
+      return;
+    }
+    if (generation == null) _musicSearchDebounce?.cancel();
+    final requestGeneration = generation ?? ++_musicSearchGeneration;
+    setState(() {
+      _querySearching = true;
       _searchError = null;
     });
     try {
       final items = await _youtube.search(query);
-      if (!mounted) return;
+      if (!mounted || requestGeneration != _musicSearchGeneration) return;
       setState(() => _searchResults = items);
     } on YouTubeMusicException catch (error) {
-      if (!mounted) return;
+      if (!mounted || requestGeneration != _musicSearchGeneration) return;
       setState(() {
         _searchResults = const [];
         _searchError = error.message;
       });
     } finally {
-      if (mounted) setState(() => _searching = false);
+      if (mounted && requestGeneration == _musicSearchGeneration) {
+        setState(() => _querySearching = false);
+      }
     }
+  }
+
+  Widget _exploreMusicHeading() => LayoutBuilder(
+    builder: (context, constraints) {
+      final searchField = TextField(
+        controller: _queryController,
+        textInputAction: TextInputAction.search,
+        onChanged: _onMusicQueryChanged,
+        onSubmitted: (_) => _searchMusic(),
+        decoration: _musicSearchDecoration(
+          'Search YouTube music',
+          showClear: _queryController.text.isNotEmpty,
+          onClear: _clearMusicSearch,
+        ),
+      );
+      final heading = Text(
+        'Explore Music',
+        style: Theme.of(context).textTheme.titleLarge,
+      );
+      if (constraints.maxWidth < 620) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            heading,
+            const SizedBox(height: 8),
+            searchField,
+          ],
+        );
+      }
+      return Row(
+        children: [
+          heading,
+          const SizedBox(width: 16),
+          Expanded(child: searchField),
+        ],
+      );
+    },
+  );
+
+  String _durationLabel(int? seconds) {
+    if (seconds == null || seconds < 0) return '—';
+    final hours = seconds ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final remainder = seconds % 60;
+    final secondsText = remainder.toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '$hours:${minutes.toString().padLeft(2, '0')}:$secondsText';
+    }
+    return '$minutes:$secondsText';
+  }
+
+  Widget _buildMusicSearchResults() {
+    if (_queryController.text.trim().length < 2) return const SizedBox.shrink();
+    if (_querySearching) {
+      return Card(
+        margin: const EdgeInsets.only(top: 6),
+        child: const ListTile(
+          dense: true,
+          title: Text('Searching YouTube music…'),
+          trailing: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (_searchError != null) {
+      return Card(
+        margin: const EdgeInsets.only(top: 6),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Text(_searchError!),
+        ),
+      );
+    }
+    if (_searchResults.isEmpty) {
+      return Card(
+        margin: const EdgeInsets.only(top: 6),
+        child: const Padding(
+          padding: EdgeInsets.all(14),
+          child: Text('No matching songs found.'),
+        ),
+      );
+    }
+    return Card(
+      margin: const EdgeInsets.only(top: 6),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 360,
+        child: ListView.builder(
+          itemExtent: 72,
+          itemCount: _searchResults.length,
+          itemBuilder: (context, index) {
+            final item = _searchResults[index];
+            final liked = _library.likedVideoIds.contains(item.videoId);
+            return ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: _artwork(item, fit: BoxFit.cover),
+                ),
+              ),
+              title: Text(
+                item.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                item.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: SizedBox(
+                width: 112,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      _durationLabel(item.durationSeconds),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    IconButton(
+                      tooltip: liked
+                          ? 'Remove from Liked Songs'
+                          : 'Add to Liked Songs',
+                      onPressed: () => _toggleLike(item),
+                      icon: Icon(
+                        liked ? Icons.favorite : Icons.favorite_border,
+                        color: liked ? Colors.pink : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleMusicPreference(String value) async {
@@ -1230,47 +1415,63 @@ class _MusicScreenState extends State<MusicScreen> {
 
   Widget _musicPreferenceHeading() => LayoutBuilder(
     builder: (context, constraints) {
+      final searchWidth =
+          constraints.maxWidth < 340 ? constraints.maxWidth : 340.0;
       final searchField = SizedBox(
-        width: constraints.maxWidth < 420 ? constraints.maxWidth : 240,
-        height: 42,
-        child: TextField(
-          controller: _preferenceSearchController,
-          onChanged: (value) => setState(() => _preferenceQuery = value.trim()),
-          style: Theme.of(context).textTheme.bodySmall,
-          decoration: InputDecoration(
-            prefixIcon: Icon(Icons.search, size: 20),
-            hintText: 'Search music tags',
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-            border: OutlineInputBorder(),
-            suffixIcon: _preferenceQuery.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () {
-                      _preferenceSearchController.clear();
-                      setState(() => _preferenceQuery = '');
-                    },
-                    icon: const Icon(Icons.close, size: 18),
-                  ),
-          ),
-        ),
+        width: searchWidth,
+        child: _musicPreferenceSearchField(),
       );
-      if (constraints.maxWidth < 420) {
+      final heading = Text(
+        'My Favorite Genres',
+        style: Theme.of(context).textTheme.titleLarge,
+      );
+      if (constraints.maxWidth < 620) {
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'My Favorite Genres',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            heading,
             const SizedBox(height: 8),
-            searchField,
+            Align(alignment: Alignment.centerRight, child: searchField),
           ],
         );
       }
-      return _sectionHeading('My Favorite Genres', trailing: searchField);
+      return Row(
+        children: [
+          Expanded(child: heading),
+          const SizedBox(width: 16),
+          searchField,
+        ],
+      );
     },
+  );
+
+  Widget _musicPreferenceSearchField() => TextField(
+    controller: _preferenceSearchController,
+    onChanged: (value) => setState(() => _preferenceQuery = value.trim()),
+    decoration: _musicSearchDecoration(
+      'Search music tags',
+      showClear: _preferenceQuery.isNotEmpty,
+      onClear: () {
+        _preferenceSearchController.clear();
+        setState(() => _preferenceQuery = '');
+      },
+    ),
+  );
+
+  InputDecoration _musicSearchDecoration(
+    String hint, {
+    bool showClear = false,
+    VoidCallback? onClear,
+  }) => InputDecoration(
+    hintText: hint,
+    prefixIcon: const Icon(Icons.search),
+    suffixIcon: showClear
+        ? IconButton(
+            tooltip: 'Clear search',
+            onPressed: onClear,
+            icon: const Icon(Icons.close),
+          )
+        : null,
   );
 
   Widget _buildMusicPreferenceTags() {
@@ -1307,25 +1508,16 @@ class _MusicScreenState extends State<MusicScreen> {
     final options = optionsByKey.values
         .where((tag) => tag.toLowerCase().contains(query))
         .toList();
-    if (options.isEmpty) {
-      return const Align(
-        alignment: Alignment.centerRight,
-        child: Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('No matching music tags.'),
-        ),
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) => Align(
-        alignment: Alignment.centerRight,
-        child: SizedBox(
-          width: constraints.maxWidth < 320 ? constraints.maxWidth : 320,
-          child: Card(
-            margin: const EdgeInsets.only(top: 6),
-            clipBehavior: Clip.antiAlias,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 240),
+    return Card(
+      margin: const EdgeInsets.only(top: 6),
+      clipBehavior: Clip.antiAlias,
+      child: options.isEmpty
+          ? const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No matching music tags.'),
+            )
+          : ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 260),
               child: ListView.builder(
                 shrinkWrap: true,
                 itemCount: options.length,
@@ -1335,19 +1527,23 @@ class _MusicScreenState extends State<MusicScreen> {
                     (preference) =>
                         preference.toLowerCase() == tag.toLowerCase(),
                   );
-                  return CheckboxListTile(
+                  return ListTile(
                     dense: true,
-                    value: selected,
                     title: Text(tag),
-                    controlAffinity: ListTileControlAffinity.leading,
-                    onChanged: (_) => _toggleMusicPreference(tag),
+                    trailing: IconButton(
+                      tooltip: selected
+                          ? 'Remove $tag from favorite genres'
+                          : 'Add $tag to favorite genres',
+                      onPressed: () => _toggleMusicPreference(tag),
+                      icon: Icon(
+                        selected ? Icons.favorite : Icons.favorite_border,
+                        color: selected ? Colors.redAccent : null,
+                      ),
+                    ),
                   );
                 },
               ),
             ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -1360,65 +1556,12 @@ class _MusicScreenState extends State<MusicScreen> {
         Text('Music', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 18),
         _musicPreferenceHeading(),
+        const SizedBox(height: 8),
         _buildMusicPreferenceTags(),
         _buildMusicPreferenceResults(),
         const SizedBox(height: 18),
-        _sectionHeading(
-          _library.items.isEmpty ? 'Explore Music' : 'My saved songs',
-          trailing: TextButton.icon(
-            onPressed: _addSong,
-            icon: const Icon(Icons.add_link),
-            label: const Text('Add a song'),
-          ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _queryController,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _searchMusic(),
-                decoration: const InputDecoration(
-                  labelText: 'Search YouTube music',
-                  prefixIcon: Icon(Icons.search),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              onPressed: _searching ? null : _searchMusic,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
-              child: _searching
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Search'),
-            ),
-          ],
-        ),
-        if (_searchError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              _searchError!,
-              style: const TextStyle(color: Colors.red),
-            ),
-          ),
-        if (_searchResults.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 220,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _searchResults.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) =>
-                  _searchResultCard(_searchResults[index]),
-            ),
-          ),
-        ],
+        _exploreMusicHeading(),
+        _buildMusicSearchResults(),
         const SizedBox(height: 8),
         if (_library.items.isEmpty)
           _empty(
@@ -1588,57 +1731,6 @@ class _MusicScreenState extends State<MusicScreen> {
     ),
   );
 
-  Widget _searchResultCard(MusicItem item) => SizedBox(
-    width: 196,
-    child: Card(
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: _artwork(item, fit: BoxFit.cover)),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                Text(item.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      tooltip: 'Play on YouTube',
-                      onPressed: () => _play(item),
-                      icon: const Icon(Icons.play_circle_outline),
-                    ),
-                    IconButton(
-                      tooltip: _library.likedVideoIds.contains(item.videoId)
-                          ? 'Remove from Liked Songs'
-                          : 'Add to Liked Songs',
-                      onPressed: () => _toggleLike(item),
-                      icon: Icon(
-                        _library.likedVideoIds.contains(item.videoId)
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                        color: _library.likedVideoIds.contains(item.videoId)
-                            ? Colors.redAccent
-                            : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _songRow(MusicItem item) => Card(
     child: ListTile(

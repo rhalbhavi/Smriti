@@ -84,5 +84,6 @@ class YouTubeMusicService {
     title: json['title'] as String? ?? '',
     artist: json['artist'] as String? ?? '',
     thumbnailUrl: json['thumbnail_url'] as String? ?? '',
+    durationSeconds: json['duration_seconds'] as int?,
   );
 }

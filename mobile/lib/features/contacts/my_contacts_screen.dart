@@ -105,6 +105,14 @@ class _MyContactsScreenState extends State<MyContactsScreen>
         ),
         TabBar(
           controller: _tabs,
+          labelStyle: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w500,
+          ),
           tabs: const [
             Tab(text: 'Contacts'),
             Tab(text: 'Birthdays'),

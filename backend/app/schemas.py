@@ -56,6 +56,7 @@ class MusicVideo(BaseModel):
     artist: str
     thumbnail_url: str
     video_url: str
+    duration_seconds: int | None = None
 
 
 class MusicSearchResponse(BaseModel):

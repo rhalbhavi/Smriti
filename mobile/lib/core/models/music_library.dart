@@ -11,6 +11,7 @@ class MusicItem {
     this.thumbnailUrl = '',
     this.language = '',
     this.genre = '',
+    this.durationSeconds,
     this.addedAt,
   });
 
@@ -20,6 +21,7 @@ class MusicItem {
   final String thumbnailUrl;
   final String language;
   final String genre;
+  final int? durationSeconds;
   final DateTime? addedAt;
 
   String get videoUrl => 'https://www.youtube.com/watch?v=$videoId';
@@ -31,6 +33,7 @@ class MusicItem {
     thumbnailUrl: thumbnailUrl,
     language: language,
     genre: genre,
+    durationSeconds: durationSeconds,
     addedAt: value,
   );
 
@@ -41,6 +44,7 @@ class MusicItem {
     'thumbnail_url': thumbnailUrl,
     'language': language,
     'genre': genre,
+    'duration_seconds': durationSeconds,
     'added_at': addedAt?.toIso8601String(),
   };
 
@@ -51,6 +55,7 @@ class MusicItem {
     thumbnailUrl: json['thumbnail_url'] as String? ?? '',
     language: json['language'] as String? ?? '',
     genre: json['genre'] as String? ?? '',
+    durationSeconds: json['duration_seconds'] as int?,
     addedAt: DateTime.tryParse(json['added_at'] as String? ?? ''),
   );
 }

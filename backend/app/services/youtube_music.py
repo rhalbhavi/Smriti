@@ -6,6 +6,7 @@ from collections import defaultdict, deque
 from uuid import uuid4
 
 import logging
+import re
 import httpx
 
 from app.core.config import settings
@@ -68,6 +69,18 @@ def check_guest_limit(client_ip: str) -> None:
     check_user_limit(f"guest:{client_ip}")
 
 
+def _duration_seconds(value: str | None) -> int | None:
+    if not value:
+        return None
+    match = re.fullmatch(
+        r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", value
+    )
+    if match is None:
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
 def _video(row: dict) -> MusicVideo | None:
     raw_id = row.get("id")
     video_id = raw_id.get("videoId") if isinstance(raw_id, dict) else raw_id
@@ -82,6 +95,9 @@ def _video(row: dict) -> MusicVideo | None:
         artist=snippet.get("channelTitle") or "",
         thumbnail_url=image.get("url") or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg",
         video_url=f"https://www.youtube.com/watch?v={video_id}",
+        duration_seconds=_duration_seconds(
+            (row.get("contentDetails") or {}).get("duration")
+        ),
     )
 
 
@@ -106,6 +122,32 @@ async def search_music(query: str, limit: int) -> MusicSearchResponse:
             response = await client.get(f"{YOUTUBE_API}/search", params=params)
         response.raise_for_status()
         items = [item for row in response.json().get("items", []) if (item := _video(row))]
+        if items:
+            try:
+                async with httpx.AsyncClient(timeout=12) as client:
+                    details = await client.get(
+                        f"{YOUTUBE_API}/videos",
+                        params={
+                            "part": "contentDetails",
+                            "id": ",".join(item.video_id for item in items),
+                            "key": settings.youtube_data_api_key,
+                        },
+                    )
+                details.raise_for_status()
+                durations = {
+                    row["id"]: _duration_seconds(
+                        (row.get("contentDetails") or {}).get("duration")
+                    )
+                    for row in details.json().get("items", [])
+                }
+                items = [
+                    item.model_copy(
+                        update={"duration_seconds": durations.get(item.video_id)}
+                    )
+                    for item in items
+                ]
+            except (httpx.HTTPError, ValueError):
+                pass
     except (httpx.HTTPError, ValueError) as exc:
         raise MusicApiError("YouTube search is unavailable right now.") from exc
     _cache[key] = (time.monotonic() + 300, items)
@@ -124,7 +166,7 @@ async def get_music_video(video_id: str) -> MusicVideo | None:
             response = await client.get(
                 f"{YOUTUBE_API}/videos",
                 params={
-                    "part": "snippet,status",
+                    "part": "snippet,status,contentDetails",
                     "id": video_id,
                     "key": settings.youtube_data_api_key,
                 },
