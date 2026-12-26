@@ -8,6 +8,8 @@ flutter_sdk_dir="${SMRITI_FLUTTER_SDK_DIR:-/tmp/smriti-flutter-sdk}"
 if [[ -x "$flutter_sdk_dir/bin/flutter" ]]; then
   PATH="$flutter_sdk_dir/bin:$PATH"
   export PATH
+  # The install and build phases may use different users on Vercel.
+  git config --global --add safe.directory "$flutter_sdk_dir"
 fi
 
 supabase_url_from_env="${SUPABASE_URL-}"

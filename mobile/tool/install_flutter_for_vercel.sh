@@ -21,5 +21,8 @@ if [[ ! -x "$flutter_sdk_dir/bin/flutter" ]]; then
   rm -f "$archive_path"
 fi
 
+# Vercel may run the build under a different user than the SDK extraction step.
+git config --global --add safe.directory "$flutter_sdk_dir"
+
 "$flutter_sdk_dir/bin/flutter" config --enable-web
 "$flutter_sdk_dir/bin/flutter" precache --web
