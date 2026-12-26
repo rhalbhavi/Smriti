@@ -1,13 +1,13 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_map_mbtiles/flutter_map_mbtiles.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/services/family_circle_service.dart';
+import 'offline_map_loader_stub.dart'
+    if (dart.library.io) 'offline_map_loader_io.dart'
+    as offline_maps;
+import 'offline_map_source.dart';
 
 /// Caregiver-only map surface. It renders only locally installed MBTiles;
 /// there is deliberately no public tile-server fallback.
@@ -28,8 +28,7 @@ class CaregiverCircleMapCard extends StatefulWidget {
 
 class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
   final _controller = MapController();
-  MbTilesTileProvider? _provider;
-  String? _mapName;
+  OfflineMapSource? _offlineMap;
   String? _selectedCircleId;
 
   @override
@@ -40,26 +39,20 @@ class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
 
   @override
   void dispose() {
-    _provider?.dispose();
+    _offlineMap?.dispose();
     super.dispose();
   }
 
   Future<void> _loadOfflineMap() async {
-    if (kIsWeb) return;
     try {
-      final support = await getApplicationSupportDirectory();
-      final maps = Directory('${support.path}/offline_maps');
-      if (!await maps.exists()) return;
-      final files = await maps
-          .list()
-          .where((file) => file.path.toLowerCase().endsWith('.mbtiles'))
-          .toList();
-      if (files.isEmpty || !mounted) return;
-      final file = files.first;
-      final provider = MbTilesTileProvider.fromPath(path: file.path);
+      final offlineMap = await offline_maps.loadOfflineMap();
+      if (offlineMap == null) return;
+      if (!mounted) {
+        offlineMap.dispose();
+        return;
+      }
       setState(() {
-        _provider = provider;
-        _mapName = file.uri.pathSegments.last;
+        _offlineMap = offlineMap;
       });
     } catch (_) {
       // No installed map package is a supported empty state.
@@ -154,9 +147,9 @@ class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
                               setState(() => _selectedCircleId = value),
                         ),
                       Text(
-                        _provider == null
+                        _offlineMap == null
                             ? 'Offline map data unavailable'
-                            : 'Offline map · $_mapName',
+                            : 'Offline map · ${_offlineMap!.name}',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -179,7 +172,7 @@ class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
           ),
           SizedBox(
             height: 260,
-            child: _provider == null
+            child: _offlineMap == null
                 ? ColoredBox(
                     color: Theme.of(
                       context,
@@ -207,7 +200,7 @@ class _CaregiverCircleMapCardState extends State<CaregiverCircleMapCard> {
                     ),
                     children: [
                       TileLayer(
-                        tileProvider: _provider!,
+                        tileProvider: _offlineMap!.provider,
                         userAgentPackageName: 'app.smriti.mobile',
                       ),
                       MarkerLayer(
