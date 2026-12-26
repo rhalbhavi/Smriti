@@ -56,7 +56,7 @@ class AccountChoiceScreen extends StatelessWidget {
                   FilledButton(
                     onPressed: onSignUpRegular,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.lavender,
+                      backgroundColor: const Color(0xFF885EFF),
                       foregroundColor: AppTheme.ink,
                     ),
                     child: const Text('Sign Up as Regular User'),
@@ -65,16 +65,24 @@ class AccountChoiceScreen extends StatelessWidget {
                   FilledButton(
                     onPressed: onSignUpCaregiver,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.lavender,
+                      backgroundColor: const Color(0xFF1ED760),
                       foregroundColor: AppTheme.ink,
                     ),
                     child: const Text('Sign Up as Caregiver'),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(
+                      height: 1,
+                      thickness: 1,
+                      color: Color(0x338B8172),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   FilledButton(
                     onPressed: onSignIn,
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.onboardingBlue,
+                      backgroundColor: const Color(0xFF23A8EB),
                       foregroundColor: AppTheme.ink,
                     ),
                     child: const Text('Log in to existing account'),
