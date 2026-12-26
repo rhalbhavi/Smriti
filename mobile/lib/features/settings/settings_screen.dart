@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/localization/app_strings.dart';
 import '../../core/models/personal_memory.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/partial_dob_picker.dart';
 
 class SettingsScreen extends StatelessWidget {

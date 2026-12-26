@@ -22,6 +22,7 @@ class HomeScreen extends StatefulWidget {
     this.userName = 'Friend',
     this.onOpenPhotoAlbum,
     this.onOpenReminders,
+    this.onEditReminder,
     this.onOpenMyCircle,
     this.primaryCaregiverName,
     this.showSmallMoments = true,
@@ -59,6 +60,7 @@ class HomeScreen extends StatefulWidget {
   final String userName;
   final VoidCallback? onOpenPhotoAlbum;
   final VoidCallback? onOpenReminders;
+  final ValueChanged<String>? onEditReminder;
   final VoidCallback? onOpenMyCircle;
   final String? primaryCaregiverName;
   final bool showSmallMoments;
@@ -660,14 +662,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        if (!item.isMedication && !item.isRefill)
+        if (!item.isMedication && !item.isRefill) ...[
+          IconButton(
+            tooltip: 'Edit ${item.title}',
+            visualDensity: VisualDensity.compact,
+            onPressed: item.reminderId == null || widget.onEditReminder == null
+                ? null
+                : () => widget.onEditReminder!(item.reminderId!),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+          ),
           IconButton(
             tooltip: 'Complete ${item.title}',
             visualDensity: VisualDensity.compact,
             onPressed: () => _completeHomeReminder(item),
             icon: const Icon(Icons.check_circle_outline, size: 21),
-          )
-        else if (item.isMedication)
+          ),
+        ] else if (item.isMedication)
           PopupMenuButton<String>(
             tooltip: 'Record medication status',
             padding: EdgeInsets.zero,

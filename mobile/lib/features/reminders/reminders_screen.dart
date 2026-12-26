@@ -14,6 +14,8 @@ class RemindersScreen extends StatefulWidget {
     this.medications = const [],
     this.onMedicationsChanged,
     this.onOpenCalendar,
+    this.initialEditReminderId,
+    this.onInitialEditHandled,
   });
 
   final List<ReminderRecord> reminders;
@@ -21,6 +23,8 @@ class RemindersScreen extends StatefulWidget {
   final List<MedicationRecord> medications;
   final ValueChanged<List<MedicationRecord>>? onMedicationsChanged;
   final VoidCallback? onOpenCalendar;
+  final String? initialEditReminderId;
+  final VoidCallback? onInitialEditHandled;
 
   @override
   State<RemindersScreen> createState() => _RemindersScreenState();
@@ -68,6 +72,40 @@ class _RemindersScreenState extends State<RemindersScreen> {
   String? _medicationNameError;
   String? _medicationTimesError;
   String? _medicationDateError;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleInitialReminderEdit(widget.initialEditReminderId);
+  }
+
+  @override
+  void didUpdateWidget(covariant RemindersScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reminders != widget.reminders) {
+      _reminders = [...widget.reminders];
+    }
+    if (oldWidget.medications != widget.medications) {
+      _medications = [...widget.medications];
+    }
+    if (oldWidget.initialEditReminderId != widget.initialEditReminderId) {
+      _scheduleInitialReminderEdit(widget.initialEditReminderId);
+    }
+  }
+
+  void _scheduleInitialReminderEdit(String? reminderId) {
+    if (reminderId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final reminder = _reminders
+          .where((item) => item.id == reminderId)
+          .firstOrNull;
+      if (reminder != null) {
+        _openEditor(_InlineFormKind.reminder, reminder: reminder);
+      }
+      widget.onInitialEditHandled?.call();
+    });
+  }
 
   @override
   void dispose() {

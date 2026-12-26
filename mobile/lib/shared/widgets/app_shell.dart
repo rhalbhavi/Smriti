@@ -96,6 +96,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _speechInitialized = false;
   String? _topPage = 'Home';
   MusicIntent? _pendingMusicIntent;
+  String? _pendingHomeReminderEditId;
   MusicItem? _activeMusicTrack;
   bool _musicPlayerExpanded = false;
   final MusicIntentParser _musicIntentParser = const MusicIntentParser();
@@ -1544,6 +1545,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       onDashboardOpened: _requestDeviceGalleryAccess,
       onOpenPhotoAlbum: () => _openSecondary('Photos'),
       onOpenReminders: () => _openSecondary('Reminders'),
+      onEditReminder: _openHomeReminderEditor,
       onSubmitChat: _submitFromHome,
       contacts: _contacts,
       reminders: _reminders,
@@ -1640,6 +1642,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         medications: _medications,
         onMedicationsChanged: _updateMedications,
         onOpenCalendar: () => _openSettingsChild('Calendar'),
+        initialEditReminderId: _pendingHomeReminderEditId,
+        onInitialEditHandled: () =>
+            setState(() => _pendingHomeReminderEditId = null),
       ),
       'Music' => MusicScreen(
         contacts: _contacts,
@@ -2143,6 +2148,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   : strings.get('touch'),
             ),
     );
+  }
+
+  void _openHomeReminderEditor(String reminderId) {
+    if (!_reminders.any((reminder) => reminder.id == reminderId)) return;
+    setState(() {
+      _settingsChild = false;
+      _topPage = 'Reminders';
+      _pendingHomeReminderEditId = reminderId;
+    });
   }
 
   void _openSecondary(String title) => setState(() {
