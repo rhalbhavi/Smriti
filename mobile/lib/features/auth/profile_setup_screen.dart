@@ -243,27 +243,71 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                   Card(
                     child: Column(
                       children: [
-                        ListTile(
-                          leading: const Icon(Icons.cake_outlined),
-                          title: const Text('Birthday (optional)'),
-                          subtitle: Text(
-                            _birthdayParts == null || _birthdayParts!.isEmpty
-                                ? 'Not set'
-                                : _birthdayParts!.format(),
-                          ),
-                          trailing: Icon(
-                            _birthdayExpanded
-                                ? Icons.expand_less
-                                : Icons.expand_more,
-                          ),
-                          onTap: _busy
-                              ? null
-                              : () => setState(
-                                  () => _birthdayExpanded = !_birthdayExpanded,
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 120,
+                                child: Text(
+                                  'Birthday (Optional):',
+                                  style: Theme.of(context).textTheme.titleMedium,
                                 ),
+                              ),
+                              Expanded(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: _busy
+                                      ? null
+                                      : () => setState(
+                                          () => _birthdayExpanded =
+                                              !_birthdayExpanded,
+                                        ),
+                                  child: Container(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 58),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: _birthdayExpanded
+                                            ? AppTheme.bottomBarGold
+                                            : AppTheme.cardBorder,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _birthdayParts == null ||
+                                                    _birthdayParts!.isEmpty
+                                                ? 'Select birthday'
+                                                : _birthdayParts!.format(),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          _birthdayExpanded
+                                              ? Icons.expand_less
+                                              : Icons.expand_more,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         if (_birthdayExpanded)
                           PartialDobPicker(
+                            showPreview: false,
                             initial: _birthdayParts,
                             onChanged: (value) {
                               setState(() {
