@@ -231,6 +231,7 @@ class _MusicScreenState extends State<MusicScreen> {
     if (index >= 0) {
       final playlists = [...library.playlists];
       playlists[index] = playlists[index].copyWith(
+        description: 'Songs I have liked.',
         videoIds: library.likedVideoIds.toList(),
       );
       return library.copyWith(playlists: playlists);
@@ -240,7 +241,7 @@ class _MusicScreenState extends State<MusicScreen> {
         MusicPlaylist(
           id: 'liked-songs',
           name: 'Liked Songs',
-          description: 'Songs you have liked.',
+          description: 'Songs I have liked.',
           videoIds: library.likedVideoIds.toList(),
         ),
         ...library.playlists,
@@ -647,41 +648,19 @@ class _MusicScreenState extends State<MusicScreen> {
     }
   }
 
-  Widget _exploreMusicHeading() => LayoutBuilder(
-    builder: (context, constraints) {
-      final searchField = TextField(
-        controller: _queryController,
-        textInputAction: TextInputAction.search,
-        onChanged: _onMusicQueryChanged,
-        onSubmitted: (_) => _searchMusic(),
-        decoration: _musicSearchDecoration(
-          'Search YouTube music',
-          showClear: _queryController.text.isNotEmpty,
-          onClear: _clearMusicSearch,
-        ),
-      );
-      final heading = Text(
-        'Explore Music',
-        style: Theme.of(context).textTheme.titleLarge,
-      );
-      if (constraints.maxWidth < 620) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            heading,
-            const SizedBox(height: 8),
-            searchField,
-          ],
-        );
-      }
-      return Row(
-        children: [
-          heading,
-          const SizedBox(width: 16),
-          Expanded(child: searchField),
-        ],
-      );
-    },
+  Widget _exploreMusicHeading() => _headingWithSearchField(
+    'Explore Music',
+    TextField(
+      controller: _queryController,
+      textInputAction: TextInputAction.search,
+      onChanged: _onMusicQueryChanged,
+      onSubmitted: (_) => _searchMusic(),
+      decoration: _musicSearchDecoration(
+        'Search YouTube music',
+        showClear: _queryController.text.isNotEmpty,
+        onClear: _clearMusicSearch,
+      ),
+    ),
   );
 
   String _durationLabel(int? seconds) {
@@ -1413,36 +1392,36 @@ class _MusicScreenState extends State<MusicScreen> {
   String _dateLabel(DateTime value) =>
       '${value.day}/${value.month}/${value.year}';
 
-  Widget _musicPreferenceHeading() => LayoutBuilder(
-    builder: (context, constraints) {
-      final searchWidth =
-          constraints.maxWidth < 340 ? constraints.maxWidth : 340.0;
-      final searchField = SizedBox(
-        width: searchWidth,
-        child: _musicPreferenceSearchField(),
+  Widget _headingWithSearchField(String title, Widget searchField) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final heading = Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge,
+          );
+          if (constraints.maxWidth < 620) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                heading,
+                const SizedBox(height: 8),
+                searchField,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              heading,
+              const SizedBox(width: 16),
+              Expanded(child: searchField),
+            ],
+          );
+        },
       );
-      final heading = Text(
-        'My Favorite Genres',
-        style: Theme.of(context).textTheme.titleLarge,
-      );
-      if (constraints.maxWidth < 620) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            heading,
-            const SizedBox(height: 8),
-            Align(alignment: Alignment.centerRight, child: searchField),
-          ],
-        );
-      }
-      return Row(
-        children: [
-          Expanded(child: heading),
-          const SizedBox(width: 16),
-          searchField,
-        ],
-      );
-    },
+
+  Widget _musicPreferenceHeading() => _headingWithSearchField(
+    'My Favorite Genres',
+    _musicPreferenceSearchField(),
   );
 
   Widget _musicPreferenceSearchField() => TextField(
@@ -1476,6 +1455,7 @@ class _MusicScreenState extends State<MusicScreen> {
 
   Widget _buildMusicPreferenceTags() {
     if (_library.preferences.isEmpty) {
+      if (_preferenceQuery.isNotEmpty) return const SizedBox.shrink();
       return const Padding(
         padding: EdgeInsets.only(top: 8),
         child: Text('Search to choose up to 5 genres or styles.'),
@@ -1505,9 +1485,19 @@ class _MusicScreenState extends State<MusicScreen> {
       for (final tag in _musicPreferenceTags) tag.toLowerCase(): tag,
       for (final tag in _library.preferences) tag.toLowerCase(): tag,
     };
-    final options = optionsByKey.values
+    final matchingOptions = optionsByKey.values
         .where((tag) => tag.toLowerCase().contains(query))
         .toList();
+    final options = matchingOptions
+        .where(
+          (tag) => !_library.preferences.any(
+            (preference) => preference.toLowerCase() == tag.toLowerCase(),
+          ),
+        )
+        .toList();
+    if (matchingOptions.isNotEmpty && options.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Card(
       margin: const EdgeInsets.only(top: 6),
       clipBehavior: Clip.antiAlias,
@@ -1523,22 +1513,16 @@ class _MusicScreenState extends State<MusicScreen> {
                 itemCount: options.length,
                 itemBuilder: (context, index) {
                   final tag = options[index];
-                  final selected = _library.preferences.any(
-                    (preference) =>
-                        preference.toLowerCase() == tag.toLowerCase(),
-                  );
                   return ListTile(
                     dense: true,
-                    title: Text(tag),
+                    title: Text(
+                      tag,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
                     trailing: IconButton(
-                      tooltip: selected
-                          ? 'Remove $tag from favorite genres'
-                          : 'Add $tag to favorite genres',
+                      tooltip: 'Add $tag to favorite genres',
                       onPressed: () => _toggleMusicPreference(tag),
-                      icon: Icon(
-                        selected ? Icons.favorite : Icons.favorite_border,
-                        color: selected ? Colors.redAccent : null,
-                      ),
+                      icon: const Icon(Icons.favorite_border),
                     ),
                   );
                 },
@@ -1550,8 +1534,11 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 420
+        ? 12.0
+        : 22.0;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 20, horizontalPadding, 28),
       children: [
         Text('Music', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 18),
@@ -1603,7 +1590,7 @@ class _MusicScreenState extends State<MusicScreen> {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final gridWidth = constraints.maxWidth.clamp(0.0, 352.0).toDouble();
+            final gridWidth = constraints.maxWidth.clamp(0.0, 372.0).toDouble();
             final cardWidth = (gridWidth - 12) / 2;
             return Align(
               alignment: Alignment.centerLeft,
@@ -1662,7 +1649,7 @@ class _MusicScreenState extends State<MusicScreen> {
           const Icon(Icons.music_note_outlined, size: 26),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
           ),
         ],
       ),
@@ -1795,8 +1782,7 @@ class _MusicScreenState extends State<MusicScreen> {
     if (grouped.isEmpty && groupedById.isEmpty) {
       return _empty(
         widget.contacts.isEmpty
-            ? 'Add people in My Contacts. Songs I share with them will appear here.'
-            : 'Songs I share with my people will appear here.',
+            'Songs I share with my contacts will appear here.',
       );
     }
     return Column(
@@ -1873,7 +1859,7 @@ class _MusicScreenState extends State<MusicScreen> {
         .where((intent) => intent['direction'] == 'incoming')
         .toList();
     if (incoming.isEmpty) {
-      return _empty('Songs I save from a shared link will appear here.');
+      return _empty('Songs I save from shared links will appear here.');
     }
     return Column(
       children: [
@@ -2118,7 +2104,7 @@ class _MusicScreenState extends State<MusicScreen> {
                           : playlist.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: AppTheme.ink.withValues(alpha: 0.78),
                       ),
                     ),

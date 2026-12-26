@@ -421,51 +421,62 @@ class _HomeScreenState extends State<HomeScreen> {
           style: Theme.of(context).textTheme.headlineMedium,
         ),
         const SizedBox(height: 2),
-        Row(
-          children: [
-            Flexible(
-              flex: 3,
-              child: Text(
-                DateFormat(
-                  'EEEE, MMM d, y',
-                  Localizations.localeOf(context).toString(),
-                ).format(now),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink),
-              ),
-            ),
-            if (_weatherLoading ||
-                (_weather != null && _weatherError == null)) ...[
-              const SizedBox(width: 8),
-              const Text('·'),
-              const SizedBox(width: 8),
-              if (_weatherLoading)
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                const Icon(Icons.cloud_outlined, size: 16, color: AppTheme.ink),
-              const SizedBox(width: 4),
-              Flexible(
-                flex: 2,
-                child: Text(
-                  _weatherLoading
-                      ? 'Getting your location…'
-                      : '${_weather!.locationName}, ${_weather!.temperatureCelsius}°C, ${_weather!.condition}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textStyle = Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink);
+            final showWeather =
+                _weatherLoading || (_weather != null && _weatherError == null);
+            return Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  DateFormat(
+                    'EEEE, MMM d, y',
+                    Localizations.localeOf(context).toString(),
+                  ).format(now),
+                  style: textStyle,
                 ),
-              ),
-            ],
-          ],
+                if (showWeather)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('·'),
+                      const SizedBox(width: 8),
+                      if (_weatherLoading)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        const Icon(
+                          Icons.cloud_outlined,
+                          size: 16,
+                          color: AppTheme.ink,
+                        ),
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: (constraints.maxWidth - 40)
+                              .clamp(0.0, constraints.maxWidth)
+                              .toDouble(),
+                        ),
+                        child: Text(
+                          _weatherLoading
+                              ? 'Getting your location…'
+                              : '${_weather!.locationName}, ${_weather!.temperatureCelsius}°C, ${_weather!.condition}',
+                          style: textStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            );
+          },
         ),
       ],
     );

@@ -2476,6 +2476,9 @@ class _TopAction extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact = constraints.maxWidth < 136;
+      final screenSize = MediaQuery.sizeOf(context);
+      final hideLabel =
+          screenSize.width < 600 || screenSize.height >= screenSize.width;
       return Semantics(
         button: true,
         selected: selected,
@@ -2485,9 +2488,27 @@ class _TopAction extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             hoverColor: selected ? Colors.transparent : AppTheme.goldHover,
+            highlightColor: selected
+                ? Colors.transparent
+                : AppTheme.bottomBarGold.withValues(alpha: 0.35),
+            splashColor: selected
+                ? Colors.transparent
+                : AppTheme.bottomBarGold.withValues(alpha: 0.30),
+            overlayColor: WidgetStateProperty.resolveWith((states) {
+              if (selected) return Colors.transparent;
+              if (states.contains(WidgetState.hovered)) {
+                return AppTheme.goldHover;
+              }
+              if (states.contains(WidgetState.pressed)) {
+                return AppTheme.bottomBarGold.withValues(alpha: 0.35);
+              }
+              return null;
+            }),
             child: SizedBox.expand(
               child: Center(
-                child: compact
+                child: hideLabel
+                    ? Icon(icon, size: AppTheme.standardIconSize)
+                    : compact
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [

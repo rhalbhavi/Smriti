@@ -80,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
           if (onUserNameChanged != null)
             Card(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -101,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
             _DateOfBirthCard(dob: dob, onChanged: onDobChanged!),
           Card(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -343,7 +343,7 @@ class _DateOfBirthCardState extends State<_DateOfBirthCard> {
             onTap: _toggleExpanded,
             borderRadius: BorderRadius.circular(24),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Row(
                 children: [
                   const SizedBox(width: 40, child: Icon(Icons.cake_outlined)),
@@ -358,7 +358,7 @@ class _DateOfBirthCardState extends State<_DateOfBirthCard> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: InkWell(
               onTap: _expanded ? _cancelExpandedEdit : _toggleExpanded,
               borderRadius: BorderRadius.circular(16),
