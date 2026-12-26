@@ -61,6 +61,7 @@ class AppShell extends StatefulWidget {
     this.onAccessibilityTextScaleChanged,
     this.locationEnabled = true,
     this.onLocationEnabledChanged,
+    this.onCreateAccount,
     this.guestMode = false,
   });
   final Locale locale;
@@ -75,6 +76,7 @@ class AppShell extends StatefulWidget {
   final ValueChanged<double>? onAccessibilityTextScaleChanged;
   final bool locationEnabled;
   final ValueChanged<bool>? onLocationEnabledChanged;
+  final VoidCallback? onCreateAccount;
   final bool guestMode;
 
   @override
@@ -1572,9 +1574,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onLocaleChanged: widget.onLocaleChanged,
         onAccountTap: () => _openSettingsChild('Account'),
         showCreateAccount: widget.guestMode,
-        onCreateAccountTap: widget.guestMode
-            ? () => _openSecondary('Create Account')
-            : null,
+        onCreateAccountTap: widget.guestMode ? widget.onCreateAccount : null,
         onDeleteAccountTap: () => _openSettingsChild('Delete Account'),
         onCalendarTap: () => _openSettingsChild('Calendar'),
         onFamilyTap: widget.accountMode == 'caregiver'
@@ -1607,11 +1607,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       'Account' => AccountScreen(
         onSignInTap: widget.onAccountSignIn,
         onNameChanged: widget.onUserNameChanged,
-      ),
-      'Create Account' => SignInScreen(
-        creatingAccount: true,
-        accountMode: 'regular',
-        onBack: _backToSettings,
       ),
       'Delete Account' => AccountScreen(
         onSignInTap: widget.onAccountSignIn,

@@ -202,8 +202,21 @@ class LocalInferenceService extends ChangeNotifier implements AIModelAdapter {
     return report;
   }
 
-  Future<bool> initializeBundledModel() =>
-      _initialization ??= _initializeBundledModel();
+  Future<bool> initializeBundledModel() {
+    if (kIsWeb) {
+      if (status != LocalModelStatus.unsupported) {
+        _recordReport(
+          const LocalModelDeviceReport(
+            supported: false,
+            reason:
+                'The large on-device language model is disabled in the browser to keep Simi responsive.',
+          ),
+        );
+      }
+      return Future.value(false);
+    }
+    return _initialization ??= _initializeBundledModel();
+  }
 
   Future<bool> _initializeBundledModel() async {
     if (isReady) return true;

@@ -39,6 +39,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
   bool _bootReady = false;
   bool _languageSelected = false;
   bool? _createAccountChoice;
+  bool _showGuestAccountChoices = false;
   bool _onboarded = false;
   bool _profileBusy = false;
   User? _user;
@@ -496,6 +497,26 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
         onAccessibilityTextScaleChanged: _setAccessibilityTextScale,
       );
     }
+    if (_showGuestAccountChoices) {
+      return AccountChoiceScreen(
+        onBack: () => setState(() => _showGuestAccountChoices = false),
+        onSignUpRegular: () => unawaited(_beginSignUp('regular')),
+        onSignUpCaregiver: () => unawaited(_beginSignUp('caregiver')),
+        onSignIn: () => unawaited(_beginSignIn()),
+        onGuest: () => setState(() => _showGuestAccountChoices = false),
+      );
+    }
+    if (_createAccountChoice != null) {
+      return SignInScreen(
+        creatingAccount: _createAccountChoice!,
+        accountMode: _localState.pendingSignupMode ?? _localState.accountMode,
+        initialError: _signupError,
+        onBack: () => setState(() {
+          _createAccountChoice = null;
+          _signupError = null;
+        }),
+      );
+    }
     if (_localState.isGuest && !_onboarded) {
       return ProfileSetupScreen(
         profile: UserProfile(
@@ -523,6 +544,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
         guestMode: _localState.isGuest,
         locationEnabled: _localState.locationEnabled,
         onLocationEnabledChanged: _setLocationEnabled,
+        onCreateAccount: _openGuestAccountChoices,
         onAccountSignIn: null,
         accessibilityTextScale: _accessibilityTextScale,
         onAccessibilityTextScaleChanged: _setAccessibilityTextScale,
@@ -578,15 +600,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
         onGuest: () => unawaited(_beginGuest()),
       );
     }
-    return SignInScreen(
-      creatingAccount: _createAccountChoice!,
-      accountMode: _localState.pendingSignupMode ?? _localState.accountMode,
-      initialError: _signupError,
-      onBack: () => setState(() {
-        _createAccountChoice = null;
-        _signupError = null;
-      }),
-    );
+    return const SizedBox.shrink();
   }
 
   void _setAccessibilityTextScale(double value) {
@@ -605,6 +619,14 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
       pendingSignupMode: _localState.pendingSignupMode,
     );
     unawaited(_localStore.save(_localState));
+  }
+
+  void _openGuestAccountChoices() {
+    setState(() {
+      _showGuestAccountChoices = true;
+      _createAccountChoice = null;
+      _signupError = null;
+    });
   }
 
   void _completeGuestProfileSetup(UserProfile profile) {
@@ -657,6 +679,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
       _signupError = null;
       _localState = next;
       _createAccountChoice = true;
+      _showGuestAccountChoices = false;
     });
   }
 
@@ -679,6 +702,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
       _signupError = null;
       _localState = next;
       _createAccountChoice = false;
+      _showGuestAccountChoices = false;
     });
   }
 
