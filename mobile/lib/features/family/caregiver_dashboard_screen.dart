@@ -177,7 +177,7 @@ class _CaregiverDashboardScreenState extends State<CaregiverDashboardScreen> {
                             : Icons.drafts_outlined,
                       ),
                       title: Text(
-                        notification['title'] as String? ?? 'Simi update',
+                        notification['title'] as String? ?? 'Smara update',
                       ),
                       subtitle: Text(notification['body'] as String? ?? ''),
                       onTap: !unread || id == null

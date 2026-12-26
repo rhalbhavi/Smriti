@@ -8,7 +8,7 @@
 
 ## Workspace
 
-The Flutter client is in [`mobile/`](mobile/), the FastAPI foundation is in [`backend/`](backend/), and the private data schemas are in [`supabase/migrations/`](supabase/migrations/). Smriti requires authentication and verified phone numbers; no credentials are checked in. Apply the migrations, including the verified-phone access gate, to the Supabase project before enabling cloud records.
+The Flutter client is in [`mobile/`](mobile/), the FastAPI foundation is in [`backend/`](backend/), and the private data schemas are in [`supabase/migrations/`](supabase/migrations/). Smara requires authentication and verified phone numbers; no credentials are checked in. Apply the migrations, including the verified-phone access gate, to the Supabase project before enabling cloud records.
 
 See [mobile/README.md](mobile/README.md) and [backend/README.md](backend/README.md) for local setup and current limitations.
   

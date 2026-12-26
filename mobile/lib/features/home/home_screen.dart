@@ -165,7 +165,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Use your location?'),
         content: const Text(
-          'Allow Simi to use your device location for local weather on Home.',
+          'Allow Smara to use your device location for local weather on Home.',
         ),
         actions: [
           SizedBox(
@@ -237,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } on LocationPermissionPermanentlyDeniedException {
       _locationFailed(
-        'Location access is blocked for Simi. Allow it in your device settings, then try again.',
+        'Location access is blocked for Smara. Allow it in your device settings, then try again.',
       );
     } on LocationServiceDisabledException {
       _locationFailed(

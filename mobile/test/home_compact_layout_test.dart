@@ -40,7 +40,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      final image = tester.getRect(find.bySemanticsLabel('Simi companion'));
+      final image = tester.getRect(find.bySemanticsLabel('Smara companion'));
       final greeting = tester.getRect(find.textContaining('Friend!'));
       expect(image.left, lessThan(greeting.left));
       expect(image.right, lessThanOrEqualTo(greeting.left));

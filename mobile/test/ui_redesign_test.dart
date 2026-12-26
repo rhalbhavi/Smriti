@@ -93,19 +93,19 @@ void main() {
         find.byType(Scaffold).first,
       );
       expect(splashScaffold.backgroundColor, const Color(0xFFE2EDFF));
-      expect(find.text('Simi'), findsOneWidget);
+      expect(find.text('Smara'), findsOneWidget);
       expect(find.text('Connect, Cherish, Live'), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
 
-      final smritiText = tester.widget<Text>(find.text('Simi'));
+      final smritiText = tester.widget<Text>(find.text('Smara'));
       expect(smritiText.style?.fontWeight, FontWeight.w700);
       expect(smritiText.style?.fontSize, 38);
 
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Simi'), findsOneWidget);
+      expect(find.text('Smara'), findsOneWidget);
 
       await tester.pump(const Duration(seconds: 3));
-      expect(find.text('Simi'), findsOneWidget);
+      expect(find.text('Smara'), findsOneWidget);
       expect(find.byType(NameSetupScreen), findsNothing);
 
       await tester.pump(const Duration(milliseconds: 500));
@@ -459,13 +459,13 @@ void main() {
       expect(find.text('No recent chats yet'), findsOneWidget);
       expect(find.text('New chat'), findsNWidgets(2));
 
-      await tester.enterText(find.byType(TextField), 'Hello Simi');
+      await tester.enterText(find.byType(TextField), 'Hello Smara');
       await tester.pump();
       await tester.tap(find.byTooltip('Submit'));
       await tester.pump();
 
       expect(find.text('No recent chats yet'), findsNothing);
-      expect(find.text('Hello Simi'), findsNWidgets(2));
+      expect(find.text('Hello Smara'), findsNWidgets(2));
 
       await tester.tap(find.text('New chat').last);
       await tester.pump(const Duration(seconds: 1));

@@ -1,4 +1,4 @@
-# Smriti API foundation
+# Smara API foundation
 
 ## Local setup
 
@@ -22,7 +22,7 @@ AI inference runs on the user's device. The API does not host or forward chat to
 - `POST /v1/music/search` — searches YouTube videos by song/artist/style for a signed-in Supabase user.
 - `POST /v1/music/videos` — resolves a public YouTube video ID to verified title, channel, and thumbnail metadata.
 - `POST /v1/music/guest/search` and `/v1/music/guest/videos` — provide stateless guest metadata lookup without an account; requests share a small per-client-IP in-process limit.
-- `DELETE /v1/account` — validates the signed-in user's Supabase token, removes their Smriti private storage objects using a service-role-only RPC, then deletes the Auth user so foreign-key cascades remove cloud rows.
+- `DELETE /v1/account` — validates the signed-in user's Supabase token, removes their Smara private storage objects using a service-role-only RPC, then deletes the Auth user so foreign-key cascades remove cloud rows.
 
 After a Circle member deletes their account, the API stores an in-app notice for each affected Circle owner. To also deliver the notice by SMS, configure `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` in the backend environment. SMS delivery is best effort and does not block account deletion.
 
@@ -36,7 +36,7 @@ deployment's environment:
 - `YOUTUBE_DATA_API_KEY` — a YouTube Data API v3 key. Restrict the key to the YouTube Data API and to the backend's deployment IPs where possible.
 - `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` — used to verify the caller's access token with Supabase Auth.
 - `SUPABASE_SERVICE_ROLE_KEY` — enables the backend's six-hour scheduler to find playlists older than seven days and refresh them. Keep this secret on the backend only. The job preserves manual playlist entries and liked songs, stores generated IDs separately, and updates a snapshot only after YouTube searches succeed.
-- `CORS_ORIGINS` — include the exact deployed Smriti web origin.
+- `CORS_ORIGINS` — include the exact deployed Smara web origin.
 
 The web/mobile app needs `SMRITI_API_BASE_URL` at build time, pointing to this API. The Google API key is never sent to the app. `POST /v1/music/search` returns YouTube video results; `POST /v1/music/videos` validates a public video ID and returns metadata. Search results are cached in memory for five minutes. Apply a shared rate limiter and production hardening before running multiple public API workers.
 

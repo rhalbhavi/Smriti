@@ -65,7 +65,7 @@ def test_unverified_authenticated_user_is_blocked(monkeypatch) -> None:
     response = asyncio.run(request("POST", "/v1/actions/plan", {"intent": "create_reminder"},
                                    headers={"Authorization": "Bearer test-token"}))
     assert response.status_code == 403
-    assert response.json()["detail"] == "Verify your phone number to use Smriti."
+    assert response.json()["detail"] == "Verify your phone number to use Smara."
 
 
 def test_verified_user_can_use_action_endpoint(monkeypatch) -> None:

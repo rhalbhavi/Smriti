@@ -1,11 +1,11 @@
 {
-    "name": "Simi",
-    "short_name": "Simi",
+    "name": "Smara",
+    "short_name": "Smara",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Simi — here for every chapter.",
+    "description": "Smara — Here for every chapter.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

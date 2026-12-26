@@ -430,7 +430,7 @@ class PhotoLibraryRepository {
 
   /// Copies guest-selected media and metadata into the authenticated account.
   /// Device-library references are not uploaded; only media already imported
-  /// into Simi's local library is considered.
+  /// into Smara's local library is considered.
   Future<void> migrateGuestDataToCurrentAccount() async {
     final client = _client;
     final user = client?.auth.currentUser;
@@ -589,7 +589,7 @@ class PhotoLibraryRepository {
     }
   }
 
-  /// Removes the Simi copy and its private cloud object, never the source file.
+  /// Removes the Smara copy and its private cloud object, never the source file.
   Future<void> removePhoto(PhotoAsset asset) async {
     final client = _client;
     final user = client?.auth.currentUser;

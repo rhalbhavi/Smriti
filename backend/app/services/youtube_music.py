@@ -28,7 +28,7 @@ class UnverifiedPhoneError(PermissionError):
 
 async def authenticate_user(access_token: str | None) -> str:
     if not access_token:
-        raise PermissionError("Sign in to use Smriti.")
+        raise PermissionError("Sign in to use Smara.")
     if not settings.supabase_url or not settings.supabase_publishable_key:
         raise MusicApiError("Supabase authentication is not configured on the API.")
     try:
@@ -47,7 +47,7 @@ async def authenticate_user(access_token: str | None) -> str:
         if not isinstance(user_id, str) or not user_id:
             raise PermissionError("Your session could not be verified.")
         if not user.get("phone_confirmed_at"):
-            raise UnverifiedPhoneError("Verify your phone number to use Smriti.")
+            raise UnverifiedPhoneError("Verify your phone number to use Smara.")
         return user_id
     except (httpx.HTTPError, ValueError) as exc:
         raise MusicApiError("Could not verify your account right now.") from exc
@@ -331,7 +331,7 @@ async def delete_user_account(user_id: str) -> None:
         for owner_id, owner in circle_owners.items():
             circle_names = owner["circles"]
             body = (
-                f"{deleted_name} deleted their Smriti account. Their access to "
+                f"{deleted_name} deleted their Smara account. Their access to "
                 f"{circle_names} has ended."
             )
             try:

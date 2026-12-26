@@ -29,7 +29,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
-              const Text('Adjust text throughout Simi.'),
+              const Text('Adjust text throughout Smara.'),
               Slider(
                 value: textScale.clamp(0.8, 1.5).toDouble(),
                 min: 0.8,
@@ -51,7 +51,7 @@ class AccessibilitySettingsScreen extends StatelessWidget {
           leading: Icon(Icons.visibility_outlined),
           title: Text('Preview'),
           subtitle: Text(
-            'Simi can help with your day, reminders, and conversations.',
+            'Smara can help with your day, reminders, and conversations.',
             style: TextStyle(fontSize: 16),
           ),
         ),
@@ -128,7 +128,7 @@ class VoiceSettingsScreen extends StatelessWidget {
             leading: Icon(Icons.mic_none),
             title: Text('Touch to Speak'),
             subtitle: Text(
-              'Use the microphone button on the bottom bar to talk with Simi.',
+              'Use the microphone button on the bottom bar to talk with Smara.',
             ),
           ),
         ),

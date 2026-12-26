@@ -27,7 +27,7 @@ class LocalOnlyProvider(CompanionProvider):
     ) -> str:
         raise ProviderError(
             "Local language-model inference is not configured in this API. "
-            "Use a compatible on-device model in the Smriti app."
+            "Use a compatible on-device model in the Smara app."
         )
 
 

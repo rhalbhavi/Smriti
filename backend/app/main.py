@@ -44,7 +44,7 @@ async def lifespan(_: FastAPI):
             await task
 
 
-app = FastAPI(title="Simi API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Smara API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
@@ -122,7 +122,7 @@ async def _verified_user(authorization: str | None) -> str:
     try:
         return await authenticate_user(token)
     except UnverifiedPhoneError as exc:
-        raise HTTPException(status_code=403, detail="Verify your phone number to use Simi.") from exc
+        raise HTTPException(status_code=403, detail="Verify your phone number to use Smara.") from exc
     except PermissionError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
     except MusicApiError as exc:

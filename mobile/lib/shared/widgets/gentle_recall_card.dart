@@ -203,7 +203,7 @@ Future<RecallStory?> showGentleRecallStoryEditor(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Tell Simi a story'),
+        title: const Text('Tell Smara a story'),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(

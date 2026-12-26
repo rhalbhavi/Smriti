@@ -326,7 +326,7 @@ class _TalkScreenState extends State<TalkScreen>
     if (recalledReply != null || widget.onAssistantQuery == null) {
       final reply =
           recalledReply ??
-          'The on-device assistant is unavailable right now. Supported questions from saved Simi information can still be answered.';
+          'The on-device assistant is unavailable right now. Supported questions from saved Smara information can still be answered.';
       _replaceAssistantReply(targetThread, assistantIndex, reply);
       return;
     }
@@ -336,7 +336,7 @@ class _TalkScreenState extends State<TalkScreen>
         targetThread,
         assistantIndex,
         reply ??
-            'The on-device assistant is unavailable right now. Supported questions from saved Simi information can still be answered.',
+            'The on-device assistant is unavailable right now. Supported questions from saved Smara information can still be answered.',
       );
     } catch (_) {
       _replaceAssistantReply(
@@ -654,7 +654,7 @@ class _TalkScreenState extends State<TalkScreen>
                                       width: 24,
                                       height: 24,
                                       fit: BoxFit.contain,
-                                      semanticLabel: 'Simi response',
+                                      semanticLabel: 'Smara response',
                                     ),
                                   ),
                                   Flexible(child: bubble),

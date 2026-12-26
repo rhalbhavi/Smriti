@@ -88,7 +88,7 @@ void main() {
     );
   });
 
-  test('declares only upstream-listed Simi language coverage', () {
+  test('declares only upstream-listed Smara language coverage', () {
     for (final language in const [
       'en',
       'hi',

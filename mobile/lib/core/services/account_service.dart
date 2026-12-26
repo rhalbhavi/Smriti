@@ -42,7 +42,7 @@ class AccountService {
     }
     if (apiUrl.isEmpty) {
       throw const AccountServiceException(
-          'Account deletion needs the configured Simi API service.');
+          'Account deletion needs the configured Smara API service.');
     }
     try {
       final response = await http.delete(
