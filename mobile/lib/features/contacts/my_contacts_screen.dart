@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/models/gentle_recall.dart';
+import '../../core/localization/app_strings.dart';
 import '../../core/models/everyday_records.dart';
 import '../../core/services/gentle_recall_service.dart';
 import '../../core/services/photo_library_repository.dart';
@@ -95,7 +96,7 @@ class _MyContactsScreenState extends State<MyContactsScreen>
             children: [
               Expanded(
                 child: Text(
-                  'My Contacts',
+                  AppStrings.of(context).get('contacts'),
                   style: Theme.of(context).textTheme.headlineMedium,
                 ),
               ),

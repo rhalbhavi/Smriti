@@ -24,6 +24,7 @@ dependencies:
   flutter_timezone: ^5.1.1
   geolocator: ^14.1.2
   image_picker: ^1.2.4
+  intl: ^0.20.3
   latlong2: ^0.9.1
   llamadart: ^0.35.0
   path_provider: ^2.1.6

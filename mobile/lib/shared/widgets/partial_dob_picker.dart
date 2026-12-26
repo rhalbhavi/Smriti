@@ -54,9 +54,15 @@ class PartialDateOfBirth {
 }
 
 class PartialDobPicker extends StatefulWidget {
-  const PartialDobPicker({super.key, this.initial, required this.onChanged});
+  const PartialDobPicker({
+    super.key,
+    this.initial,
+    this.showPreview = true,
+    required this.onChanged,
+  });
 
   final PartialDateOfBirth? initial;
+  final bool showPreview;
   final ValueChanged<PartialDateOfBirth?> onChanged;
 
   @override
@@ -67,6 +73,7 @@ class _PartialDobPickerState extends State<PartialDobPicker> {
   int? _day;
   int? _month;
   int? _year;
+  String? _dayOnlyError;
 
   static const _months = PartialDateOfBirth._months;
 
@@ -86,9 +93,17 @@ class _PartialDobPickerState extends State<PartialDobPicker> {
     _day = widget.initial?.day;
     _month = widget.initial?.month;
     _year = widget.initial?.year;
+    _dayOnlyError = _hasOnlyDay ? 'Select a month or year with the day.' : null;
   }
 
+  bool get _hasOnlyDay => _day != null && _month == null && _year == null;
+
   void _emit() {
+    if (_hasOnlyDay) {
+      _dayOnlyError = 'Select a month or year with the day.';
+      return;
+    }
+    _dayOnlyError = null;
     widget.onChanged(PartialDateOfBirth(day: _day, month: _month, year: _year));
   }
 
@@ -107,43 +122,41 @@ class _PartialDobPickerState extends State<PartialDobPicker> {
       _day = maxDays;
     }
 
-    final preview = PartialDateOfBirth(
-      day: _day,
-      month: _month,
-      year: _year,
-    );
+    final preview = PartialDateOfBirth(day: _day, month: _month, year: _year);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppTheme.goldSoft,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.bottomBarGold),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.calendar_month_outlined,
-                  size: AppTheme.standardIconSize,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    preview.isEmpty
-                        ? 'Select month, day, year, or any combination'
-                        : preview.format(),
-                    style: Theme.of(context).textTheme.bodyLarge,
+          if (widget.showPreview) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppTheme.goldSoft,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppTheme.bottomBarGold),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.calendar_month_outlined,
+                    size: AppTheme.standardIconSize,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      preview.isEmpty
+                          ? 'Select a month, day, year, or any combination'
+                          : preview.format(),
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
+          ],
           Row(
             children: [
               Expanded(
@@ -185,10 +198,7 @@ class _PartialDobPickerState extends State<PartialDobPicker> {
                       child: Text('Select'),
                     ),
                     for (final y in years)
-                      DropdownMenuItem<int?>(
-                        value: y,
-                        child: Text('$y'),
-                      ),
+                      DropdownMenuItem<int?>(value: y, child: Text('$y')),
                   ],
                   onChanged: (value) => setState(() {
                     _year = value;
@@ -206,6 +216,16 @@ class _PartialDobPickerState extends State<PartialDobPicker> {
             'Day (tap to select or unselect)',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
+          if (_dayOnlyError != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              _dayOnlyError!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 13,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,

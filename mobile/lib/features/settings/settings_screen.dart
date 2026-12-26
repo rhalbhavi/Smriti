@@ -120,7 +120,7 @@ class SettingsScreen extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                       menuHeight: 360,
-                      alignmentOffset: const Offset(0, 50),
+                      alignmentOffset: Offset.zero,
                       inputDecorationTheme: const InputDecorationTheme(
                         isDense: true,
                         constraints: BoxConstraints(
@@ -305,8 +305,22 @@ class _DateOfBirthCard extends StatefulWidget {
 
 class _DateOfBirthCardState extends State<_DateOfBirthCard> {
   bool _expanded = false;
+  PartialDateOfBirth? _valueBeforeExpansion;
 
-  void _toggleExpanded() => setState(() => _expanded = !_expanded);
+  void _toggleExpanded() {
+    if (_expanded) {
+      setState(() => _expanded = false);
+      return;
+    }
+    _valueBeforeExpansion = widget.dob;
+    setState(() => _expanded = true);
+  }
+
+  void _cancelExpandedEdit() {
+    final previousValue = _valueBeforeExpansion;
+    if (previousValue != widget.dob) widget.onChanged(previousValue);
+    setState(() => _expanded = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -346,7 +360,7 @@ class _DateOfBirthCardState extends State<_DateOfBirthCard> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
             child: InkWell(
-              onTap: _toggleExpanded,
+              onTap: _expanded ? _cancelExpandedEdit : _toggleExpanded,
               borderRadius: BorderRadius.circular(16),
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -356,17 +370,38 @@ class _DateOfBirthCardState extends State<_DateOfBirthCard> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: AppTheme.cardBorder),
+                  color: _expanded ? AppTheme.goldSoft : Colors.white,
+                  border: Border.all(
+                    color: _expanded
+                        ? AppTheme.bottomBarGold
+                        : AppTheme.cardBorder,
+                  ),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Text(value, style: selectedStyle),
+                child: _expanded
+                    ? Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_month_outlined,
+                            size: AppTheme.standardIconSize,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Select a month, day, year, or any combination',
+                              style: selectedStyle,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(value, style: selectedStyle),
               ),
             ),
           ),
           if (_expanded)
             PartialDobPicker(
               initial: widget.dob,
+              showPreview: false,
               onChanged: (value) => widget.onChanged(
                 value == null || value.isEmpty ? null : value,
               ),

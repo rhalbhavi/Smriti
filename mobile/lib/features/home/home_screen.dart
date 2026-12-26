@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/models/everyday_records.dart';
@@ -468,7 +469,10 @@ class _HomeScreenState extends State<HomeScreen> {
             Flexible(
               flex: 3,
               child: Text(
-                MaterialLocalizations.of(context).formatFullDate(now),
+                DateFormat(
+                  'EEEE, MMM d, y',
+                  Localizations.localeOf(context).toString(),
+                ).format(now),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(
@@ -555,7 +559,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildQuickAccessRow(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final events = _buildEventsAndRemindersCard(context);
-      final moments = widget.showSmallMoments
+      final media = MediaQuery.of(context);
+      final isPhonePortrait =
+          media.orientation == Orientation.portrait &&
+          media.size.shortestSide < 600;
+      final moments = widget.showSmallMoments && !isPhonePortrait
           ? _buildSmallMomentsCard(context)
           : null;
       final caregiver = widget.primaryCaregiverName;
@@ -637,7 +645,7 @@ class _HomeScreenState extends State<HomeScreen> {
           item.isMedication || item.isRefill
               ? Icons.medication_outlined
               : Icons.notifications_none,
-          size: 19,
+          size: 20,
         ),
         const SizedBox(width: 7),
         Expanded(
@@ -721,7 +729,7 @@ class _HomeScreenState extends State<HomeScreen> {
         height: 48,
         child: Row(
           children: [
-            const Icon(Icons.notifications_none, size: 19),
+            const Icon(Icons.notifications_none, size: 20),
             const SizedBox(width: 7),
             Expanded(
               child: Text(

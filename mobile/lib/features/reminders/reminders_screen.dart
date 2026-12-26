@@ -424,6 +424,17 @@ class _RemindersScreenState extends State<RemindersScreen> {
             padding: EdgeInsets.only(top: 10, left: 4),
             child: Text('Completed', style: TextStyle(fontSize: 12)),
           ),
+        IconButton(
+          tooltip: 'Edit ${reminder.text}',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+          onPressed: () => _openEditor(
+            _InlineFormKind.reminder,
+            reminder: reminder,
+          ),
+          icon: const Icon(Icons.edit_outlined, size: 20),
+        ),
         PopupMenuButton<String>(
           tooltip: 'Reminder actions',
           onSelected: (value) {
@@ -552,7 +563,13 @@ class _RemindersScreenState extends State<RemindersScreen> {
         contentPadding: EdgeInsets.zero,
         minLeadingWidth: 19,
         horizontalTitleGap: 7,
-        leading: Icon(_upcomingIcon(item), color: AppTheme.ink, size: 19),
+        leading: Icon(
+          item.isMedication || item.isRefill
+              ? Icons.medication_outlined
+              : Icons.notifications_none,
+          color: AppTheme.ink,
+          size: 20,
+        ),
         title: Text(item.title,
             style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(
@@ -580,15 +597,50 @@ class _RemindersScreenState extends State<RemindersScreen> {
                           PopupMenuItem(
                               value: 'snooze', child: Text('Snooze 10 minutes'))
                         ])
-                : IconButton(
-                    tooltip: 'Complete reminder',
-                    icon: const Icon(Icons.check_circle_outline),
-                    onPressed: () {
-                      final reminder =
-                          _reminders.firstWhere((r) => r.id == item.reminderId);
-                      _complete(reminder, item.scheduledAt);
-                    }),
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Edit ${item.title}',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        onPressed: () => _editUpcomingReminder(item),
+                        icon: const Icon(Icons.edit_outlined, size: 20),
+                      ),
+                      IconButton(
+                        tooltip: 'Complete reminder',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        icon: const Icon(Icons.check_circle_outline),
+                        onPressed: () {
+                          final reminder = _reminders.firstWhere(
+                            (reminder) => reminder.id == item.reminderId,
+                          );
+                          _complete(reminder, item.scheduledAt);
+                        },
+                      ),
+                    ],
+                  ),
       );
+
+  void _editUpcomingReminder(UpcomingReminderItem item) {
+    final reminderId = item.reminderId;
+    if (reminderId == null) return;
+    final reminder = _reminders
+        .where((candidate) => candidate.id == reminderId)
+        .firstOrNull;
+    if (reminder != null) {
+      _openEditor(_InlineFormKind.reminder, reminder: reminder);
+    }
+  }
 
   Widget _empty(String message, {String? action, VoidCallback? onAction}) =>
       Padding(

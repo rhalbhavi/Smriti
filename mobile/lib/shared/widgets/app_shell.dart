@@ -1944,6 +1944,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                 'Recent Chats',
                                 style: TextStyle(
                                   fontSize: AppTheme.navBarFontSize,
+                                  fontWeight: FontWeight.w700,
                                   color: AppTheme.ink,
                                 ),
                               ),
@@ -2216,34 +2217,31 @@ class _LandscapeVoiceBar extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Tooltip(
-                  message: voiceLabel,
-                  child: Semantics(
-                    label: 'Touch to Speak',
-                    button: true,
-                    child: Transform.translate(
-                      offset: const Offset(0, -2),
-                      child: SizedBox(
-                        width: 50,
-                        height: 50,
-                        child: OutlinedButton(
-                          onPressed: onVoice,
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: AppTheme.goldSoft,
-                            shape: const CircleBorder(),
-                            padding: EdgeInsets.zero,
-                            side: const BorderSide(
-                              color: AppTheme.ink,
-                              width: 1.5,
-                            ),
-                            foregroundColor: AppTheme.ink,
+                Semantics(
+                  label: 'Touch to Speak',
+                  button: true,
+                  child: Transform.translate(
+                    offset: const Offset(0, -2),
+                    child: SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: OutlinedButton(
+                        onPressed: onVoice,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: AppTheme.goldSoft,
+                          shape: const CircleBorder(),
+                          padding: EdgeInsets.zero,
+                          side: const BorderSide(
+                            color: AppTheme.ink,
+                            width: 1.5,
                           ),
-                          child: Icon(
-                            voiceState == 'listening'
-                                ? Icons.graphic_eq
-                                : Icons.mic_none,
-                            size: 24,
-                          ),
+                          foregroundColor: AppTheme.ink,
+                        ),
+                        child: Icon(
+                          voiceState == 'listening'
+                              ? Icons.graphic_eq
+                              : Icons.mic_none,
+                          size: 24,
                         ),
                       ),
                     ),
@@ -2313,34 +2311,31 @@ class _PrimaryBottomBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Tooltip(
-                          message: voiceLabel,
-                          child: Semantics(
-                            label: 'Touch to Speak',
-                            button: true,
-                            child: Transform.translate(
-                              offset: const Offset(0, -2),
-                              child: SizedBox(
-                                width: 50,
-                                height: 50,
-                                child: OutlinedButton(
-                                  onPressed: onVoice,
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: AppTheme.goldSoft,
-                                    shape: const CircleBorder(),
-                                    padding: EdgeInsets.zero,
-                                    side: const BorderSide(
-                                      color: AppTheme.ink,
-                                      width: 1.5,
-                                    ),
-                                    foregroundColor: AppTheme.ink,
+                        Semantics(
+                          label: 'Touch to Speak',
+                          button: true,
+                          child: Transform.translate(
+                            offset: const Offset(0, -2),
+                            child: SizedBox(
+                              width: 50,
+                              height: 50,
+                              child: OutlinedButton(
+                                onPressed: onVoice,
+                                style: OutlinedButton.styleFrom(
+                                  backgroundColor: AppTheme.goldSoft,
+                                  shape: const CircleBorder(),
+                                  padding: EdgeInsets.zero,
+                                  side: const BorderSide(
+                                    color: AppTheme.ink,
+                                    width: 1.5,
                                   ),
-                                  child: Icon(
-                                    voiceState == 'listening'
-                                        ? Icons.graphic_eq
-                                        : Icons.mic_none,
-                                    size: 24,
-                                  ),
+                                  foregroundColor: AppTheme.ink,
+                                ),
+                                child: Icon(
+                                  voiceState == 'listening'
+                                      ? Icons.graphic_eq
+                                      : Icons.mic_none,
+                                  size: 24,
                                 ),
                               ),
                             ),
@@ -2429,7 +2424,9 @@ class _BottomDestination extends StatelessWidget {
   final bool selected;
   final VoidCallback onPressed;
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    final showLabel = MediaQuery.sizeOf(context).width < 420;
+    return Semantics(
     button: true,
     selected: selected,
     label: label,
@@ -2442,13 +2439,28 @@ class _BottomDestination extends StatelessWidget {
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [Icon(icon, size: AppTheme.standardIconSize)],
+              children: [
+                Icon(icon, size: AppTheme.standardIconSize),
+                if (showLabel) ...[
+                  const SizedBox(height: 1),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
       ),
     ),
   );
+  }
 }
 
 class _TopAction extends StatelessWidget {
@@ -2479,14 +2491,23 @@ class _TopAction extends StatelessWidget {
             child: SizedBox.expand(
               child: Center(
                 child: compact
-                    ? Tooltip(
-                        message: label,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: AppTheme.standardIconSize),
-                          ],
-                        ),
+                    ? Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(icon, size: AppTheme.standardIconSize),
+                          const SizedBox(height: 1),
+                          Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: selected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       )
                     : Row(
                         mainAxisSize: MainAxisSize.min,
