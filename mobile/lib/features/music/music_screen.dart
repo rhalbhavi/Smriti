@@ -37,6 +37,130 @@ class MusicScreen extends StatefulWidget {
 
 class _MusicScreenState extends State<MusicScreen> {
   static const _uuid = Uuid();
+  static const _musicPreferenceTags = <String>[
+    'Pop',
+    'Rock',
+    'Alternative',
+    'Alternative rock',
+    'Indie',
+    'Indie pop',
+    'Indie rock',
+    'Punk',
+    'Post-punk',
+    'Metal',
+    'Heavy metal',
+    'Metalcore',
+    'Grunge',
+    'Emo',
+    'Shoegaze',
+    'Classic rock',
+    'Hard rock',
+    'Progressive rock',
+    'Hip-hop',
+    'Rap',
+    'Trap',
+    'R&B',
+    'Soul',
+    'Neo-soul',
+    'Funk',
+    'Disco',
+    'Motown',
+    'Jazz',
+    'Bebop',
+    'Smooth jazz',
+    'Blues',
+    'Gospel',
+    'Christian',
+    'Electronic',
+    'EDM',
+    'House',
+    'Deep house',
+    'Techno',
+    'Trance',
+    'Dubstep',
+    'Drum and bass',
+    'UK garage',
+    'Ambient',
+    'Chillout',
+    'Downtempo',
+    'Synthwave',
+    'Dance',
+    'Lo-fi',
+    'Country',
+    'Bluegrass',
+    'Folk',
+    'Americana',
+    'Singer-songwriter',
+    'Acoustic',
+    'Reggae',
+    'Dancehall',
+    'Ska',
+    'Afrobeats',
+    'Afrobeat',
+    'Amapiano',
+    'Highlife',
+    'Bhangra',
+    'Bollywood',
+    'Indian classical',
+    'Hindustani classical',
+    'Carnatic',
+    'Ghazal',
+    'Qawwali',
+    'Devotional',
+    'Indian pop',
+    'Film soundtrack',
+    'Latin',
+    'Salsa',
+    'Bachata',
+    'Merengue',
+    'Reggaeton',
+    'Cumbia',
+    'Bossa nova',
+    'Samba',
+    'Tango',
+    'Flamenco',
+    'Mariachi',
+    'Classical',
+    'Baroque',
+    'Opera',
+    'Orchestral',
+    'Chamber music',
+    'Choral',
+    'Instrumental',
+    'Soundtrack',
+    'K-pop',
+    'J-pop',
+    'C-pop',
+    'Mandopop',
+    'Cantopop',
+    'Anime music',
+    'New age',
+    'Meditation',
+    'Children’s music',
+    'English',
+    'Hindi',
+    'Spanish',
+    'Punjabi',
+    'Tamil',
+    'Telugu',
+    'Malayalam',
+    'Kannada',
+    'Bengali',
+    'Gujarati',
+    'Marathi',
+    'Urdu',
+    'Arabic',
+    'French',
+    'German',
+    'Italian',
+    'Portuguese',
+    'Japanese',
+    'Korean',
+    'Mandarin',
+    'Turkish',
+    'Persian',
+    'Swahili',
+  ];
   late final MusicRepository _repository =
       widget.repository ?? MusicRepository();
   final YouTubeMusicService _youtube = YouTubeMusicService();
@@ -46,6 +170,8 @@ class _MusicScreenState extends State<MusicScreen> {
   String? _searchError;
   List<MusicItem> _searchResults = const [];
   final _queryController = TextEditingController();
+  final _preferenceSearchController = TextEditingController();
+  String _preferenceQuery = '';
 
   @override
   void initState() {
@@ -68,6 +194,7 @@ class _MusicScreenState extends State<MusicScreen> {
   @override
   void dispose() {
     _queryController.dispose();
+    _preferenceSearchController.dispose();
     super.dispose();
   }
 
@@ -121,7 +248,7 @@ class _MusicScreenState extends State<MusicScreen> {
     if (_searching) return;
     final favorite = _favoritePlaylist;
     if (favorite == null || _library.preferences.isEmpty) {
-      if (showMessage) _message('Add a music preference first.');
+      if (showMessage) _message('Select a music tag first.');
       return;
     }
     setState(() {
@@ -478,35 +605,20 @@ class _MusicScreenState extends State<MusicScreen> {
     }
   }
 
-  Future<void> _addPreference() async {
-    final input = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add a music preference'),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Genre, style, or language',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, input.text.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+  Future<void> _toggleMusicPreference(String value) async {
+    final existing = _library.preferences.where(
+      (preference) => preference.toLowerCase() == value.toLowerCase(),
     );
-    if (value == null || value.isEmpty) return;
-    if (_library.preferences.any(
-      (item) => item.toLowerCase() == value.toLowerCase(),
-    )) {
+    if (existing.isNotEmpty) {
+      await _update(
+        _library.copyWith(
+          preferences: _library.preferences
+              .where(
+                (preference) => preference.toLowerCase() != value.toLowerCase(),
+              )
+              .toList(),
+        ),
+      );
       return;
     }
     await _update(
@@ -603,46 +715,6 @@ class _MusicScreenState extends State<MusicScreen> {
         playlists: [
           ..._library.playlists,
           MusicPlaylist(id: _uuid.v4(), name: value),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _createGroup() async {
-    final input = TextEditingController();
-    final value = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Create a music group'),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Group name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, input.text.trim()),
-            child: const Text('Create'),
-          ),
-        ],
-      ),
-    );
-    if (value == null || value.isEmpty) return;
-    if (_library.groups.any(
-      (group) => group.name.trim().toLowerCase() == value.toLowerCase(),
-    )) {
-      _message('A group with that name already exists.');
-      return;
-    }
-    await _update(
-      _library.copyWith(
-        groups: [
-          ..._library.groups,
-          MusicGroup(id: _uuid.v4(), name: value),
         ],
       ),
     );
@@ -749,46 +821,6 @@ class _MusicScreenState extends State<MusicScreen> {
                   : current,
             )
             .toList(),
-      ),
-    );
-  }
-
-  Future<void> _createMusicGroup() async {
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add a music group'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Group name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Add group'),
-          ),
-        ],
-      ),
-    );
-    if (name == null || name.isEmpty) return;
-    if (_library.groups.any(
-      (group) => group.name.toLowerCase() == name.toLowerCase(),
-    )) {
-      _message('A group with that name already exists.');
-      return;
-    }
-    await _update(
-      _library.copyWith(
-        groups: [
-          ..._library.groups,
-          MusicGroup(id: _uuid.v4(), name: name),
-        ],
       ),
     );
   }
@@ -1159,6 +1191,83 @@ class _MusicScreenState extends State<MusicScreen> {
   String _dateLabel(DateTime value) =>
       '${value.day}/${value.month}/${value.year}';
 
+  Widget _musicPreferenceHeading() => LayoutBuilder(
+    builder: (context, constraints) {
+      final searchField = SizedBox(
+        width: constraints.maxWidth < 420 ? constraints.maxWidth : 240,
+        height: 42,
+        child: TextField(
+          controller: _preferenceSearchController,
+          onChanged: (value) => setState(() => _preferenceQuery = value.trim()),
+          style: Theme.of(context).textTheme.bodySmall,
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search, size: 20),
+            hintText: 'Search music tags',
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            border: OutlineInputBorder(),
+          ),
+        ),
+      );
+      if (constraints.maxWidth < 420) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Music I enjoy',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            searchField,
+          ],
+        );
+      }
+      return _sectionHeading('Music I enjoy', trailing: searchField);
+    },
+  );
+
+  Widget _buildMusicPreferenceTags() {
+    final optionsByKey = <String, String>{
+      for (final tag in _musicPreferenceTags) tag.toLowerCase(): tag,
+      for (final tag in _library.preferences) tag.toLowerCase(): tag,
+    };
+    final query = _preferenceQuery.toLowerCase();
+    final options = optionsByKey.values
+        .where((tag) => tag.toLowerCase().contains(query))
+        .toList();
+    if (options.isEmpty) {
+      return const SizedBox(
+        height: 42,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text('No matching music tags.'),
+        ),
+      );
+    }
+    return SizedBox(
+      height: 42,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: options.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final tag = options[index];
+          final selected = _library.preferences.any(
+            (preference) => preference.toLowerCase() == tag.toLowerCase(),
+          );
+          return FilterChip(
+            label: Text(tag),
+            selected: selected,
+            showCheckmark: true,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onSelected: (_) => _toggleMusicPreference(tag),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
@@ -1167,39 +1276,8 @@ class _MusicScreenState extends State<MusicScreen> {
       children: [
         Text('My Library', style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 18),
-        _sectionHeading(
-          'Music I enjoy',
-          trailing: IconButton(
-            tooltip: 'Add a music preference',
-            onPressed: _addPreference,
-            icon: const Icon(Icons.add_circle_outline),
-          ),
-        ),
-        if (_library.preferences.isEmpty)
-          _empty('Add music styles or languages I enjoy.')
-        else
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final preference in _library.preferences)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InputChip(
-                      label: Text(preference),
-                      onDeleted: () => _update(
-                        _library.copyWith(
-                          preferences: _library.preferences
-                              .where((p) => p != preference)
-                              .toList(),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        _musicPreferenceHeading(),
+        _buildMusicPreferenceTags(),
         const SizedBox(height: 18),
         _sectionHeading(
           _library.items.isEmpty ? 'Explore Music' : 'My saved songs',
@@ -1273,14 +1351,7 @@ class _MusicScreenState extends State<MusicScreen> {
             ),
           ),
         const SizedBox(height: 20),
-        _sectionHeading(
-          'Music with my People',
-          trailing: FilledButton.tonalIcon(
-            onPressed: _createMusicGroup,
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Add group'),
-          ),
-        ),
+        _sectionHeading('Music with my People'),
         _musicWithPeople(),
         const SizedBox(height: 20),
         _sectionHeading('Recently Played'),
@@ -1293,41 +1364,19 @@ class _MusicScreenState extends State<MusicScreen> {
               .take(5)
               .map(_songRow),
         const SizedBox(height: 20),
-        _sectionHeading('Continue Listening'),
-        if (_library.recentVideoIds.isEmpty)
-          _empty('Songs I listen to will appear here.')
-        else
-          SizedBox(
-            height: 160,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _library.recentVideoIds.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final item = _item(_library.recentVideoIds[index]);
-                return item == null
-                    ? const SizedBox.shrink()
-                    : SizedBox(width: 300, child: _songRow(item));
-              },
+        _sectionHeading(
+          'My Playlists',
+          trailing: FilledButton.tonalIcon(
+            onPressed: _createPlaylist,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 36),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
             ),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('New playlist'),
           ),
-        const SizedBox(height: 20),
-        _sectionHeading('My Playlists'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            FilledButton.tonalIcon(
-              onPressed: _createGroup,
-              icon: const Icon(Icons.group_add_outlined),
-              label: const Text('New group'),
-            ),
-            FilledButton.tonalIcon(
-              onPressed: _createPlaylist,
-              icon: const Icon(Icons.add),
-              label: const Text('New playlist'),
-            ),
-          ],
         ),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -1344,7 +1393,7 @@ class _MusicScreenState extends State<MusicScreen> {
                 crossAxisCount: count,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
-                mainAxisExtent: 188,
+                mainAxisExtent: 360,
               ),
               itemBuilder: (context, index) =>
                   _playlistCard(_library.playlists[index]),
@@ -1692,30 +1741,47 @@ class _MusicScreenState extends State<MusicScreen> {
     ),
   );
 
+  Widget _playlistArtwork(List<MusicItem> songs) => ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: AspectRatio(
+      aspectRatio: 1,
+      child: songs.isEmpty
+          ? const ColoredBox(
+              color: AppTheme.goldSoft,
+              child: Center(child: Icon(Icons.music_note_outlined, size: 42)),
+            )
+          : GridView.builder(
+              padding: EdgeInsets.zero,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 4,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 2,
+                mainAxisSpacing: 2,
+              ),
+              itemBuilder: (context, index) => index < songs.length
+                  ? _artwork(songs[index], fit: BoxFit.cover)
+                  : const ColoredBox(
+                      color: AppTheme.goldSoft,
+                      child: Center(child: Icon(Icons.music_note_outlined)),
+                    ),
+            ),
+    ),
+  );
+
   Widget _playlistCard(MusicPlaylist playlist) {
     final songs = playlist.videoIds.map(_item).whereType<MusicItem>().toList();
     final isLikedSongs = playlist.name.trim().toLowerCase() == 'liked songs';
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Icon(playlist.isFavorite ? Icons.favorite : Icons.queue_music),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    playlist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
                 if (playlist.isFavorite)
                   IconButton(
                     tooltip: 'Refresh favorite songs',
@@ -1724,44 +1790,55 @@ class _MusicScreenState extends State<MusicScreen> {
                         : () => _refreshFavoritePlaylist(),
                     icon: const Icon(Icons.refresh),
                   ),
-                PopupMenuButton<String>(
-                  tooltip: 'Playlist options',
-                  onSelected: (value) {
-                    if (value == 'rename') _renamePlaylist(playlist);
-                    if (value == 'delete' &&
-                        !playlist.isFavorite &&
-                        !isLikedSongs) {
-                      _update(
-                        _library.copyWith(
-                          playlists: _library.playlists
-                              .where((p) => p.id != playlist.id)
-                              .toList(),
-                        ),
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => playlist.isFavorite || isLikedSongs
-                      ? const []
-                      : const [
-                          PopupMenuItem(value: 'rename', child: Text('Rename')),
-                          PopupMenuItem(value: 'delete', child: Text('Delete')),
-                        ],
-                ),
+                if (!playlist.isFavorite && !isLikedSongs)
+                  PopupMenuButton<String>(
+                    tooltip: 'Playlist options',
+                    onSelected: (value) {
+                      if (value == 'rename') _renamePlaylist(playlist);
+                      if (value == 'delete') {
+                        _update(
+                          _library.copyWith(
+                            playlists: _library.playlists
+                                .where((p) => p.id != playlist.id)
+                                .toList(),
+                          ),
+                        );
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'rename', child: Text('Rename')),
+                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    ],
+                  ),
               ],
+            ),
+            Expanded(
+              child: Center(
+                child: SizedBox(
+                  width: 124,
+                  height: 124,
+                  child: _playlistArtwork(songs),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              playlist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall,
             ),
             Text(
               playlist.isFavorite
-                  ? 'Songs I enjoy, brought together in one place. '
-                        '${playlist.lastRefreshedAt == null ? 'Not refreshed yet' : 'Last refreshed ${_dateLabel(playlist.lastRefreshedAt!)}'}'
+                  ? '${songs.length} songs · ${playlist.lastRefreshedAt == null ? 'Not refreshed yet' : 'Refreshed ${_dateLabel(playlist.lastRefreshedAt!)}'}'
                   : '${songs.length} songs',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
-            const SizedBox(height: 4),
             Expanded(
               child: songs.isEmpty
-                  ? const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Songs I add will appear here.'),
-                    )
+                  ? const SizedBox.shrink()
                   : ListView(
                       children: [
                         for (final item in songs)
@@ -1779,14 +1856,30 @@ class _MusicScreenState extends State<MusicScreen> {
                               children: [
                                 IconButton(
                                   tooltip: 'Share with',
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
                                   onPressed: () => _shareWith(item),
-                                  icon: const Icon(Icons.share_outlined),
+                                  icon: const Icon(
+                                    Icons.share_outlined,
+                                    size: 18,
+                                  ),
                                 ),
                                 IconButton(
                                   tooltip: 'Remove from playlist',
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 32,
+                                    height: 32,
+                                  ),
                                   onPressed: () =>
                                       _removeFromPlaylist(playlist, item),
-                                  icon: const Icon(Icons.remove_circle_outline),
+                                  icon: const Icon(
+                                    Icons.remove_circle_outline,
+                                    size: 18,
+                                  ),
                                 ),
                               ],
                             ),
@@ -1794,11 +1887,6 @@ class _MusicScreenState extends State<MusicScreen> {
                       ],
                     ),
             ),
-            if (playlist.isFavorite)
-              const Text(
-                'Songs I save here stay in this playlist.',
-                style: TextStyle(fontSize: 13, color: AppTheme.ink),
-              ),
           ],
         ),
       ),

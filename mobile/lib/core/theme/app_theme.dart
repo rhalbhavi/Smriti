@@ -105,6 +105,14 @@ abstract final class AppTheme {
       ),
       subtitleTextStyle: TextStyle(fontSize: 16, color: Color(0xFF5A544E)),
     ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return ink.withValues(alpha: 0.38);
+        }
+        return ink;
+      }),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,

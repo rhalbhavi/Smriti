@@ -1809,12 +1809,58 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                         Row(
                           children: [
                             if (!_sidebarCollapsed)
-                              IconButton(
-                                tooltip: 'Search Chats',
-                                onPressed: () => _openSecondary('Chat'),
-                                icon: const Icon(Icons.search),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 4,
+                                    right: 4,
+                                    bottom: 4,
+                                  ),
+                                  child: Material(
+                                    color: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: const BorderSide(
+                                        color: AppTheme.cardBorder,
+                                      ),
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () => _openSecondary('Chat'),
+                                      child: SizedBox(
+                                        height: 40,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 16,
+                                            right: 10,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.search,
+                                                size: AppTheme.standardIconSize,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  'Search chats',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.bodySmall,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            const Spacer(),
+                            if (_sidebarCollapsed) const Spacer(),
                             IconButton(
                               tooltip: _sidebarCollapsed
                                   ? 'Expand sidebar'

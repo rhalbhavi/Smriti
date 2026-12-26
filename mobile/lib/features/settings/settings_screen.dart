@@ -204,15 +204,16 @@ class SettingsScreen extends StatelessWidget {
             onTap: onCaregiverTap,
           ),
         ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('Account and sync'),
-          subtitle: const Text('Sign in or continue with local session data'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onAccountTap,
+      if (!showCreateAccount)
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.account_circle_outlined),
+            title: const Text('Account and sync'),
+            subtitle: const Text('Sign in or continue with local session data'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: onAccountTap,
+          ),
         ),
-      ),
       if (showCreateAccount && onCreateAccountTap != null)
         Card(
           child: ListTile(

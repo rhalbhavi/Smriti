@@ -15,6 +15,7 @@ import '../../core/services/device_gallery_indexer.dart';
 import '../../core/services/face_grouping_service.dart';
 import '../../core/services/active_recall_prompt_manager.dart';
 import '../../core/data/supabase_runtime.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/memory_engagement_modal.dart';
 
 class _PhotoItem {
@@ -777,6 +778,13 @@ class _PhotosScreenState extends State<PhotosScreen>
   }
 
   Widget _peopleSection() {
+    final actionStyle = OutlinedButton.styleFrom(
+      foregroundColor: AppTheme.ink,
+      minimumSize: const Size(0, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      side: const BorderSide(color: AppTheme.cardBorder),
+      shape: const StadiumBorder(),
+    );
     final names = <String>{
       ..._photos.expand((photo) => photo.people),
       ..._faceGroups.map((group) => group.displayName).whereType<String>(),
@@ -811,25 +819,30 @@ class _PhotosScreenState extends State<PhotosScreen>
               if (!kIsWeb && !_faceGroupingEnabled)
                 OutlinedButton.icon(
                   onPressed: _enableFaceGrouping,
+                  style: actionStyle,
                   icon: const Icon(Icons.face_retouching_natural_outlined),
                   label: const Text('Turn on face grouping'),
                 )
               else ...[
                 OutlinedButton.icon(
                   onPressed: _scanFaceGroups,
+                  style: actionStyle,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Update face groups'),
                 ),
-                TextButton(
+                OutlinedButton.icon(
                   onPressed: () async {
                     await _faceGroupingService.disableAndClear(_faceOwnerId);
                     await _refreshFaceGroups();
                   },
-                  child: const Text('Turn off and clear'),
+                  style: actionStyle,
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Turn off and clear'),
                 ),
               ],
               OutlinedButton.icon(
                 onPressed: _showIdentificationDemo,
+                style: actionStyle,
                 icon: const Icon(Icons.visibility_outlined),
                 label: const Text('Try identification demo'),
               ),
