@@ -1460,21 +1460,26 @@ class _MusicScreenState extends State<MusicScreen> {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final cardWidth = (constraints.maxWidth - 12) / 2;
-            final artworkSize =
-                (cardWidth - 20).clamp(96.0, 220.0).toDouble();
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _library.playlists.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                mainAxisExtent: artworkSize + 108,
+            final gridWidth = constraints.maxWidth.clamp(0.0, 760.0).toDouble();
+            final cardWidth = (gridWidth - 12) / 2;
+            return Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(
+                width: gridWidth,
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _library.playlists.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: cardWidth + 78,
+                  ),
+                  itemBuilder: (context, index) =>
+                      _playlistCard(_library.playlists[index]),
+                ),
               ),
-              itemBuilder: (context, index) =>
-                  _playlistCard(_library.playlists[index]),
             );
           },
         ),
@@ -1983,72 +1988,57 @@ class _MusicScreenState extends State<MusicScreen> {
   }
 
   Widget _featuredPlaylistCard(MusicPlaylist playlist, List<MusicItem> songs) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final artworkSize =
-              (constraints.maxWidth - 20).clamp(96.0, 220.0).toDouble();
-          return Card(
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: SizedBox.square(
-                      dimension: artworkSize,
-                      child: _playlistArtwork(songs),
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: _playlistArtwork(songs),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      playlist.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              playlist.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              playlist.description.isEmpty
-                                  ? '${songs.length} songs'
-                                  : playlist.description,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: AppTheme.ink.withValues(alpha: 0.78),
-                                  ),
-                            ),
-                          ],
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      playlist.description.isEmpty
+                          ? '${songs.length} songs'
+                          : playlist.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.ink.withValues(alpha: 0.78),
                       ),
-                      if (playlist.isFavorite)
-                        IconButton(
-                          tooltip: 'Refresh favorite songs',
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 32,
-                            height: 32,
-                          ),
-                          padding: EdgeInsets.zero,
-                          onPressed: _searching
-                              ? null
-                              : () => _refreshFavoritePlaylist(),
-                          icon: const Icon(Icons.refresh, size: 20),
-                        ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+              if (playlist.isFavorite)
+                IconButton(
+                  tooltip: 'Refresh favorite songs',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 32,
+                    height: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: _searching
+                      ? null
+                      : () => _refreshFavoritePlaylist(),
+                  icon: const Icon(Icons.refresh, size: 20),
+                ),
+            ],
+          ),
+        ],
       );
 }

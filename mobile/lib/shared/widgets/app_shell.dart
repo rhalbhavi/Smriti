@@ -1680,16 +1680,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         backgroundColor: AppTheme.screenTint,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
-        toolbarHeight: 67,
+        toolbarHeight: 65,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: SizedBox(
+            height: 1,
+            width: double.infinity,
+            child: ColoredBox(color: AppTheme.bottomBarGold),
+          ),
+        ),
         title: SizedBox(
-          height: 67,
+          height: 65,
           child: Row(
             children: [
               InkWell(
                 onTap: () => _openSecondary('Home'),
                 hoverColor: AppTheme.goldHover,
                 child: SizedBox(
-                  height: 67,
+                  height: 65,
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -1904,12 +1912,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           icon: Icons.photo_library_outlined,
                           label: strings.get('photos'),
                           collapsed: _sidebarCollapsed,
+                          selected: _topPage == 'Photos',
                           onTap: () => _openSecondary('Photos'),
                         ),
                         _SidebarItem(
                           icon: Icons.music_note_outlined,
                           label: 'Music',
                           collapsed: _sidebarCollapsed,
+                          selected: _topPage == 'Music',
                           onTap: () => _openSecondary('Music'),
                         ),
                         if (!_sidebarCollapsed)
@@ -1944,6 +1954,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                     icon: Icons.chat_bubble_outline,
                                     label: thread.title,
                                     collapsed: _sidebarCollapsed,
+                                    selected: _topPage == null &&
+                                        _activeChatThreadId == thread.id,
                                     onTap: () => setState(() {
                                       _selected = 0;
                                       _topPage = null;
@@ -2183,7 +2195,7 @@ class _LandscapeVoiceBar extends StatelessWidget {
     child: Container(
       color: AppTheme.bottomBarGold,
       child: SizedBox(
-        height: 73,
+        height: 72,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.only(bottom: 2),
@@ -2195,26 +2207,29 @@ class _LandscapeVoiceBar extends StatelessWidget {
                   child: Semantics(
                     label: 'Touch to Speak',
                     button: true,
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: onVoice,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: AppTheme.goldSoft,
-                          shape: const CircleBorder(),
-                          padding: EdgeInsets.zero,
-                          side: const BorderSide(
-                            color: AppTheme.ink,
-                            width: 1.5,
+                    child: Transform.translate(
+                      offset: const Offset(0, -2),
+                      child: SizedBox(
+                        width: 50,
+                        height: 50,
+                        child: OutlinedButton(
+                          onPressed: onVoice,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: AppTheme.goldSoft,
+                            shape: const CircleBorder(),
+                            padding: EdgeInsets.zero,
+                            side: const BorderSide(
+                              color: AppTheme.ink,
+                              width: 1.5,
+                            ),
+                            foregroundColor: AppTheme.ink,
                           ),
-                          foregroundColor: AppTheme.ink,
-                        ),
-                        child: Icon(
-                          voiceState == 'listening'
-                              ? Icons.graphic_eq
-                              : Icons.mic_none,
-                          size: 24,
+                          child: Icon(
+                            voiceState == 'listening'
+                                ? Icons.graphic_eq
+                                : Icons.mic_none,
+                            size: 24,
+                          ),
                         ),
                       ),
                     ),
@@ -2224,7 +2239,7 @@ class _LandscapeVoiceBar extends StatelessWidget {
                 Text(
                   voiceLabel,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: AppTheme.navBarFontSize,
                     color: AppTheme.ink,
                     height: 1.1,
                   ),
@@ -2264,7 +2279,7 @@ class _PrimaryBottomBar extends StatelessWidget {
     child: Container(
       color: AppTheme.bottomBarGold,
       child: SizedBox(
-        height: 73,
+        height: 72,
         child: Row(
           children: [
             Expanded(
@@ -2289,26 +2304,29 @@ class _PrimaryBottomBar extends StatelessWidget {
                           child: Semantics(
                             label: 'Touch to Speak',
                             button: true,
-                            child: SizedBox(
-                              width: 48,
-                              height: 48,
-                              child: OutlinedButton(
-                                onPressed: onVoice,
-                                style: OutlinedButton.styleFrom(
-                                  backgroundColor: AppTheme.goldSoft,
-                                  shape: const CircleBorder(),
-                                  padding: EdgeInsets.zero,
-                                  side: const BorderSide(
-                                    color: AppTheme.ink,
-                                    width: 1.5,
+                            child: Transform.translate(
+                              offset: const Offset(0, -2),
+                              child: SizedBox(
+                                width: 50,
+                                height: 50,
+                                child: OutlinedButton(
+                                  onPressed: onVoice,
+                                  style: OutlinedButton.styleFrom(
+                                    backgroundColor: AppTheme.goldSoft,
+                                    shape: const CircleBorder(),
+                                    padding: EdgeInsets.zero,
+                                    side: const BorderSide(
+                                      color: AppTheme.ink,
+                                      width: 1.5,
+                                    ),
+                                    foregroundColor: AppTheme.ink,
                                   ),
-                                  foregroundColor: AppTheme.ink,
-                                ),
-                                child: Icon(
-                                  voiceState == 'listening'
-                                      ? Icons.graphic_eq
-                                      : Icons.mic_none,
-                                  size: 24,
+                                  child: Icon(
+                                    voiceState == 'listening'
+                                        ? Icons.graphic_eq
+                                        : Icons.mic_none,
+                                    size: 24,
+                                  ),
                                 ),
                               ),
                             ),
@@ -2318,7 +2336,7 @@ class _PrimaryBottomBar extends StatelessWidget {
                         Text(
                           voiceLabel,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: AppTheme.navBarFontSize,
                             color: AppTheme.ink,
                             height: 1.1,
                           ),
@@ -2350,11 +2368,13 @@ class _SidebarItem extends StatelessWidget {
     required this.label,
     required this.collapsed,
     required this.onTap,
+    this.selected = false,
   });
   final IconData icon;
   final String label;
   final bool collapsed;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -2375,7 +2395,10 @@ class _SidebarItem extends StatelessWidget {
       onTap: onTap,
       dense: true,
       minLeadingWidth: collapsed ? 0 : 40,
-      hoverColor: AppTheme.goldHover,
+      selected: selected,
+      selectedColor: AppTheme.ink,
+      selectedTileColor: AppTheme.bottomBarGold,
+      hoverColor: selected ? Colors.transparent : AppTheme.goldHover,
     ),
   );
 }
@@ -2450,7 +2473,7 @@ class _TopAction extends StatelessWidget {
           color: selected ? AppTheme.bottomBarGold : Colors.transparent,
           child: InkWell(
             onTap: onPressed,
-            hoverColor: AppTheme.goldHover,
+            hoverColor: selected ? Colors.transparent : AppTheme.goldHover,
             child: SizedBox.expand(
               child: Center(
                 child: compact

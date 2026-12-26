@@ -55,7 +55,22 @@ class SettingsScreen extends StatelessWidget {
   final ValueChanged<bool>? onLocationEnabledChanged;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final headingStyle = theme.listTileTheme.titleTextStyle?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    final subtitleStyle = theme.listTileTheme.subtitleTextStyle?.copyWith(
+      fontSize: theme.listTileTheme.titleTextStyle?.fontSize ?? 18,
+    );
+    return Theme(
+      data: theme.copyWith(
+        listTileTheme: theme.listTileTheme.copyWith(
+          titleTextStyle: headingStyle,
+          subtitleTextStyle: subtitleStyle,
+        ),
+      ),
+      child: ListView(
     padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
     children: [
       Text(
@@ -67,17 +82,19 @@ class SettingsScreen extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.person_outline),
-            title: const Text('Your name'),
-            subtitle: Text(userName),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => _editName(context),
+            title: const Text('Your Name'),
+            subtitle: _InlineNameField(
+              initialValue: userName,
+              onChanged: onUserNameChanged!,
+            ),
           ),
         ),
       if (onDobChanged != null)
         Card(
           child: ExpansionTile(
             leading: const Icon(Icons.cake_outlined),
-            title: const Text('Date of birth'),
+            iconColor: const Color(0xFFF2C94C),
+            title: const Text('Date of Birth'),
             subtitle: Text(
               (dob == null || dob!.isEmpty)
                   ? 'Not set (optional)'
@@ -110,7 +127,9 @@ class SettingsScreen extends StatelessWidget {
                   initialSelection: locale,
                   enableFilter: true,
                   requestFocusOnTap: true,
-                  textStyle: Theme.of(context).listTileTheme.titleTextStyle,
+                  textStyle: theme.listTileTheme.titleTextStyle?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
                   menuHeight: 360,
                   alignmentOffset: const Offset(0, 50),
                   inputDecorationTheme: const InputDecorationTheme(
@@ -179,7 +198,7 @@ class SettingsScreen extends StatelessWidget {
             children: [
               SwitchListTile(
                 secondary: const Icon(Icons.psychology_outlined),
-                title: const Text('Personal memory'),
+          title: const Text('Personal Memory'),
                 subtitle: const Text(
                   'Use details you approve to personalise Simi. It asks before saving.',
                 ),
@@ -188,7 +207,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               if (personalMemories.isNotEmpty)
                 ExpansionTile(
-                  title: Text('${personalMemories.length} saved details'),
+                  title: Text('${personalMemories.length} Saved Details'),
                   subtitle: const Text(
                     'Review, correct, or forget details in Chat.',
                   ),
@@ -255,7 +274,7 @@ class SettingsScreen extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.account_circle_outlined),
-            title: const Text('Account and sync'),
+          title: const Text('Account and Sync'),
             subtitle: const Text('Sign in or continue with local session data'),
             trailing: const Icon(Icons.chevron_right),
             onTap: onAccountTap,
@@ -265,7 +284,7 @@ class SettingsScreen extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.cloud_upload_outlined),
-            title: const Text('Create an account'),
+            title: const Text('Create an Account'),
             subtitle: const Text('Keep your progress and sync across devices'),
             trailing: const Icon(Icons.chevron_right),
             onTap: onCreateAccountTap,
@@ -278,59 +297,98 @@ class SettingsScreen extends StatelessWidget {
               Icons.delete_forever_outlined,
               color: Theme.of(context).colorScheme.error,
             ),
-            title: const Text('Delete account'),
+            title: const Text('Delete Account'),
             subtitle: const Text(
               'Permanently delete your Simi account and cloud data.',
             ),
             onTap: onDeleteAccountTap,
           ),
         ),
-    ],
-  );
-
-  Future<void> _editName(BuildContext context) async {
-    final controller = TextEditingController(text: userName);
-    final updated = await showDialog<String>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final valid = controller.text.trim().isNotEmpty;
-          return AlertDialog(
-            title: const Text('Change your name'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.name,
-              textCapitalization: TextCapitalization.words,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(
-                  RegExp(r'[\p{L} ]', unicode: true),
-                ),
-              ],
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: const InputDecoration(labelText: 'Your name'),
-              onChanged: (_) => setDialogState(() {}),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: valid
-                    ? () => Navigator.pop(context, controller.text.trim())
-                    : null,
-                child: const Text('Save'),
-              ),
-            ],
-          );
-        },
+      ],
       ),
     );
-    controller.dispose();
-    if (updated != null && updated.isNotEmpty) {
-      onUserNameChanged?.call(updated);
+  }
+}
+
+class _InlineNameField extends StatefulWidget {
+  const _InlineNameField({
+    required this.initialValue,
+    required this.onChanged,
+  });
+
+  final String initialValue;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_InlineNameField> createState() => _InlineNameFieldState();
+}
+
+class _InlineNameFieldState extends State<_InlineNameField> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+  late String _lastCommitted;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastCommitted = widget.initialValue.trim();
+    _controller = TextEditingController(text: widget.initialValue);
+    _focusNode = FocusNode()..addListener(_commitOnBlur);
+  }
+
+  @override
+  void didUpdateWidget(covariant _InlineNameField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_focusNode.hasFocus && oldWidget.initialValue != widget.initialValue) {
+      _lastCommitted = widget.initialValue.trim();
+      _controller.text = widget.initialValue;
     }
   }
 
+  void _commitOnBlur() {
+    if (!_focusNode.hasFocus) _commit();
+  }
+
+  void _commit() {
+    final value = _controller.text.trim();
+    if (value.isEmpty) {
+      _controller.text = _lastCommitted;
+      return;
+    }
+    if (value == _lastCommitted) return;
+    _lastCommitted = value;
+    widget.onChanged(value);
+  }
+
+  @override
+  void dispose() {
+    _focusNode.removeListener(_commitOnBlur);
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: _controller,
+    focusNode: _focusNode,
+    keyboardType: TextInputType.name,
+    textCapitalization: TextCapitalization.words,
+    textInputAction: TextInputAction.done,
+    inputFormatters: [
+      FilteringTextInputFormatter.allow(RegExp(r'[\p{L} ]', unicode: true)),
+    ],
+    style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
+      fontWeight: FontWeight.w500,
+    ),
+    decoration: const InputDecoration(
+      isDense: true,
+      border: InputBorder.none,
+      contentPadding: EdgeInsets.zero,
+    ),
+    onSubmitted: (_) {
+      _commit();
+      _focusNode.unfocus();
+    },
+  );
 }
