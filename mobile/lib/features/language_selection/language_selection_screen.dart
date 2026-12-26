@@ -142,7 +142,9 @@ class _LanguageSelectionScreenState extends State<LanguageSelectionScreen> {
                                     value: item.locale.languageCode,
                                     activeColor: AppTheme.ink,
                                     title: Text(
-                                      '${item.nativeName} (${item.englishName})',
+                                      item.nativeName == item.englishName
+                                          ? item.englishName
+                                          : '${item.nativeName} (${item.englishName})',
                                       style: const TextStyle(fontSize: 20),
                                     ),
                                   ),

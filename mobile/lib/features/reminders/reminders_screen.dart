@@ -1051,7 +1051,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
             FilledButton(
               onPressed: _closeEditor,
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFFFA1A1),
+                backgroundColor: AppTheme.cancelButton,
                 foregroundColor: AppTheme.ink,
               ),
               child: const Text('Cancel'),

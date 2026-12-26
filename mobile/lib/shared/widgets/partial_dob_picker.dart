@@ -53,26 +53,17 @@ class PartialDateOfBirth {
   int get hashCode => Object.hash(day, month, year);
 }
 
-Future<PartialDateOfBirth?> showPartialDobPicker(
-  BuildContext context, {
-  PartialDateOfBirth? initial,
-}) {
-  return showDialog<PartialDateOfBirth>(
-    context: context,
-    builder: (context) => _PartialDobDialog(initial: initial),
-  );
-}
-
-class _PartialDobDialog extends StatefulWidget {
-  const _PartialDobDialog({this.initial});
+class PartialDobPicker extends StatefulWidget {
+  const PartialDobPicker({super.key, this.initial, required this.onChanged});
 
   final PartialDateOfBirth? initial;
+  final ValueChanged<PartialDateOfBirth?> onChanged;
 
   @override
-  State<_PartialDobDialog> createState() => _PartialDobDialogState();
+  State<PartialDobPicker> createState() => _PartialDobPickerState();
 }
 
-class _PartialDobDialogState extends State<_PartialDobDialog> {
+class _PartialDobPickerState extends State<PartialDobPicker> {
   int? _day;
   int? _month;
   int? _year;
@@ -82,9 +73,23 @@ class _PartialDobDialogState extends State<_PartialDobDialog> {
   @override
   void initState() {
     super.initState();
+    _syncFromWidget();
+  }
+
+  @override
+  void didUpdateWidget(covariant PartialDobPicker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initial != widget.initial) _syncFromWidget();
+  }
+
+  void _syncFromWidget() {
     _day = widget.initial?.day;
     _month = widget.initial?.month;
     _year = widget.initial?.year;
+  }
+
+  void _emit() {
+    widget.onChanged(PartialDateOfBirth(day: _day, month: _month, year: _year));
   }
 
   int get _maxDaysInMonth {
@@ -107,141 +112,141 @@ class _PartialDobDialogState extends State<_PartialDobDialog> {
       month: _month,
       year: _year,
     );
-    final canSave = _day == null || _month != null;
-
-    return AlertDialog(
-      title: const Text('Choose your Date of Birth'),
-      content: SizedBox(
-        width: 460,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppTheme.goldSoft,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppTheme.bottomBarGold),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  size: AppTheme.standardIconSize,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    preview.isEmpty
+                        ? 'Select month, day, year, or any combination'
+                        : preview.format(),
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppTheme.goldSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.bottomBarGold),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.calendar_month_outlined,
-                      size: AppTheme.standardIconSize,
+              Expanded(
+                flex: 3,
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _month,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Month'),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Select'),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        preview.isEmpty
-                            ? 'Select month, day, year, or any combination'
-                            : preview.format(),
-                        style: Theme.of(context).textTheme.bodyLarge,
+                    for (var i = 0; i < _months.length; i++)
+                      DropdownMenuItem<int?>(
+                        value: i + 1,
+                        child: Text(_months[i]),
                       ),
-                    ),
                   ],
+                  onChanged: (value) => setState(() {
+                    _month = value;
+                    if (_day != null && _day! > _maxDaysInMonth) {
+                      _day = _maxDaysInMonth;
+                    }
+                    _emit();
+                  }),
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _month,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Month',
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Select'),
-                        ),
-                        for (var i = 0; i < _months.length; i++)
-                          DropdownMenuItem<int?>(
-                            value: i + 1,
-                            child: Text(_months[i]),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => _month = value),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 2,
+                child: DropdownButtonFormField<int?>(
+                  initialValue: _year,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Year'),
+                  items: [
+                    const DropdownMenuItem<int?>(
+                      value: null,
+                      child: Text('Select'),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: DropdownButtonFormField<int?>(
-                      initialValue: _year,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Year',
+                    for (final y in years)
+                      DropdownMenuItem<int?>(
+                        value: y,
+                        child: Text('$y'),
                       ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          value: null,
-                          child: Text('Select'),
-                        ),
-                        for (final y in years)
-                          DropdownMenuItem<int?>(
-                            value: y,
-                            child: Text('$y'),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => _year = value),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Day (tap to select or unselect)',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (var d = 1; d <= maxDays; d++)
-                    ChoiceChip(
-                      label: Text(
-                        '$d',
-                        style: const TextStyle(fontSize: 16),
-                      ),
-                      selected: _day == d,
-                      selectedColor: AppTheme.bottomBarGold,
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: _day == d
-                            ? AppTheme.bottomBarGold
-                            : AppTheme.cardBorder,
-                      ),
-                      onSelected: (selected) {
-                        setState(() => _day = selected ? d : null);
-                      },
-                    ),
-                ],
+                  ],
+                  onChanged: (value) => setState(() {
+                    _year = value;
+                    if (_day != null && _day! > _maxDaysInMonth) {
+                      _day = _maxDaysInMonth;
+                    }
+                    _emit();
+                  }),
+                ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          Text(
+            'Day (tap to select or unselect)',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (var d = 1; d <= maxDays; d++)
+                ChoiceChip(
+                  label: Text('$d', style: const TextStyle(fontSize: 16)),
+                  selected: _day == d,
+                  selectedColor: AppTheme.bottomBarGold,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: _day == d
+                        ? AppTheme.bottomBarGold
+                        : AppTheme.cardBorder,
+                  ),
+                  onSelected: (selected) {
+                    setState(() {
+                      _day = selected ? d : null;
+                      _emit();
+                    });
+                  },
+                ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                setState(() {
+                  _day = null;
+                  _month = null;
+                  _year = null;
+                  _emit();
+                });
+              },
+              child: const Text('Clear'),
+            ),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, const PartialDateOfBirth()),
-          child: const Text('Clear'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: canSave ? () => Navigator.pop(context, preview) : null,
-          child: const Text('Save'),
-        ),
-      ],
     );
   }
 }

@@ -75,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
         ),
       if (onDobChanged != null)
         Card(
-          child: ListTile(
+          child: ExpansionTile(
             leading: const Icon(Icons.cake_outlined),
             title: const Text('Date of birth'),
             subtitle: Text(
@@ -83,17 +83,50 @@ class SettingsScreen extends StatelessWidget {
                   ? 'Not set (optional)'
                   : dob!.format(),
             ),
-            trailing: const Icon(Icons.edit_outlined),
-            onTap: () => _editDob(context),
+            children: [
+              PartialDobPicker(
+                initial: dob,
+                onChanged: (value) => onDobChanged?.call(
+                  value == null || value.isEmpty ? null : value,
+                ),
+              ),
+            ],
           ),
         ),
       Card(
-        child: ListTile(
-          leading: const Icon(Icons.language),
-          title: const Text('Language'),
-          subtitle: Text(_selectedLanguageLabel),
-          trailing: const Icon(Icons.arrow_drop_down),
-          onTap: () => _chooseLanguage(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.language),
+                title: const Text('Language'),
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) => DropdownMenu<Locale>(
+                  width: constraints.maxWidth,
+                  initialSelection: locale,
+                  enableFilter: true,
+                  requestFocusOnTap: true,
+                  hintText: 'Search or choose a language',
+                  dropdownMenuEntries: [
+                    for (final option in AppStrings.languageOptions)
+                      DropdownMenuEntry(
+                        value: option.locale,
+                        label: option.nativeName == option.englishName
+                            ? option.englishName
+                            : '${option.nativeName} (${option.englishName})',
+                      ),
+                  ],
+                  onSelected: (selected) {
+                    if (selected != null) onLocaleChanged(selected);
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       Card(
@@ -224,7 +257,7 @@ class SettingsScreen extends StatelessWidget {
             onTap: onCreateAccountTap,
           ),
         ),
-      if (onDeleteAccountTap != null)
+      if (!showCreateAccount && onDeleteAccountTap != null)
         Card(
           child: ListTile(
             leading: Icon(
@@ -240,18 +273,6 @@ class SettingsScreen extends StatelessWidget {
         ),
     ],
   );
-
-  String get _selectedLanguageLabel => AppStrings.languageOptions
-      .firstWhere((item) => item.locale.languageCode == locale.languageCode)
-      .englishName;
-
-  Future<void> _chooseLanguage(BuildContext context) async {
-    final selected = await showDialog<Locale>(
-      context: context,
-      builder: (context) => _LanguagePickerDialog(selectedLocale: locale),
-    );
-    if (selected != null) onLocaleChanged(selected);
-  }
 
   Future<void> _editName(BuildContext context) async {
     final controller = TextEditingController(text: userName);
@@ -298,99 +319,4 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _editDob(BuildContext context) async {
-    final picked = await showPartialDobPicker(context, initial: dob);
-    if (picked != null) {
-      onDobChanged?.call(picked.isEmpty ? null : picked);
-    }
-  }
-}
-
-class _LanguagePickerDialog extends StatefulWidget {
-  const _LanguagePickerDialog({required this.selectedLocale});
-
-  final Locale selectedLocale;
-
-  @override
-  State<_LanguagePickerDialog> createState() => _LanguagePickerDialogState();
-}
-
-class _LanguagePickerDialogState extends State<_LanguagePickerDialog> {
-  final _searchController = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final query = _query.trim().toLowerCase();
-    final options = AppStrings.languageOptions.where((option) {
-      return option.nativeName.toLowerCase().contains(query) ||
-          option.englishName.toLowerCase().contains(query) ||
-          option.locale.languageCode.toLowerCase().contains(query);
-    }).toList();
-
-    return AlertDialog(
-      title: const Text('Choose your language'),
-      content: SizedBox(
-        width: 480,
-        height: 420,
-        child: Column(
-          children: [
-            TextField(
-              controller: _searchController,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'Search language',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
-              ),
-              onChanged: (value) => setState(() => _query = value),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: options.isEmpty
-                  ? Center(child: Text('No languages match "$_query".'))
-                  : ListView.builder(
-                      itemCount: options.length,
-                      itemBuilder: (context, index) {
-                        final option = options[index];
-                        final selected =
-                            option.locale.languageCode ==
-                            widget.selectedLocale.languageCode;
-                        return ListTile(
-                          selected: selected,
-                          title: Text(
-                            '${option.nativeName} (${option.englishName})',
-                          ),
-                          trailing: selected ? const Icon(Icons.check) : null,
-                          onTap: () => Navigator.pop(context, option.locale),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    );
-  }
 }

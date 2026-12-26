@@ -466,12 +466,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 !_weatherLoading &&
                 _weatherError == null) ...[
               const SizedBox(width: 8),
+              const Text('·'),
+              const SizedBox(width: 8),
               Icon(Icons.cloud_outlined, size: 16, color: AppTheme.ink),
               const SizedBox(width: 4),
               Flexible(
                 flex: 2,
                 child: Text(
-                  '${_weather!.locationName} · ${_weather!.temperatureCelsius}°C · ${_weather!.condition}',
+                  '${_weather!.locationName}, ${_weather!.temperatureCelsius}°C, ${_weather!.condition}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(

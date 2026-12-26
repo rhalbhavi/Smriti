@@ -621,6 +621,10 @@ class _MusicScreenState extends State<MusicScreen> {
       );
       return;
     }
+    if (_library.preferences.length >= 5) {
+      _message('You can choose up to 5 favorite genres or styles.');
+      return;
+    }
     await _update(
       _library.copyWith(
         preferences: [..._library.preferences, value],
@@ -1200,12 +1204,22 @@ class _MusicScreenState extends State<MusicScreen> {
           controller: _preferenceSearchController,
           onChanged: (value) => setState(() => _preferenceQuery = value.trim()),
           style: Theme.of(context).textTheme.bodySmall,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             prefixIcon: Icon(Icons.search, size: 20),
             hintText: 'Search music tags',
             isDense: true,
             contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 12),
             border: OutlineInputBorder(),
+            suffixIcon: _preferenceQuery.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _preferenceSearchController.clear();
+                      setState(() => _preferenceQuery = '');
+                    },
+                    icon: const Icon(Icons.close, size: 18),
+                  ),
           ),
         ),
       );
@@ -1214,7 +1228,7 @@ class _MusicScreenState extends State<MusicScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Music I enjoy',
+              'My Favorite Genres',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
@@ -1222,48 +1236,84 @@ class _MusicScreenState extends State<MusicScreen> {
           ],
         );
       }
-      return _sectionHeading('Music I enjoy', trailing: searchField);
+      return _sectionHeading('My Favorite Genres', trailing: searchField);
     },
   );
 
   Widget _buildMusicPreferenceTags() {
-    final optionsByKey = <String, String>{
-      for (final tag in _musicPreferenceTags) tag.toLowerCase(): tag,
-      for (final tag in _library.preferences) tag.toLowerCase(): tag,
-    };
-    final query = _preferenceQuery.toLowerCase();
-    final options = optionsByKey.values
-        .where((tag) => tag.toLowerCase().contains(query))
-        .toList();
-    if (options.isEmpty) {
-      return const SizedBox(
-        height: 42,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text('No matching music tags.'),
-        ),
+    if (_library.preferences.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('Search to choose up to 5 genres or styles.'),
       );
     }
     return SizedBox(
       height: 42,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: options.length,
+        itemCount: _library.preferences.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
-          final tag = options[index];
-          final selected = _library.preferences.any(
-            (preference) => preference.toLowerCase() == tag.toLowerCase(),
-          );
-          return FilterChip(
+          final tag = _library.preferences[index];
+          return InputChip(
             label: Text(tag),
-            selected: selected,
-            showCheckmark: true,
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            onSelected: (_) => _toggleMusicPreference(tag),
+            onDeleted: () => _toggleMusicPreference(tag),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildMusicPreferenceResults() {
+    final query = _preferenceQuery.toLowerCase();
+    if (query.isEmpty) return const SizedBox.shrink();
+    final optionsByKey = <String, String>{
+      for (final tag in _musicPreferenceTags) tag.toLowerCase(): tag,
+      for (final tag in _library.preferences) tag.toLowerCase(): tag,
+    };
+    final options = optionsByKey.values
+        .where((tag) => tag.toLowerCase().contains(query))
+        .toList();
+    if (options.isEmpty) {
+      return const Align(
+        alignment: Alignment.centerRight,
+        child: Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('No matching music tags.'),
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: Alignment.centerRight,
+        child: SizedBox(
+          width: constraints.maxWidth < 320 ? constraints.maxWidth : 320,
+          child: Card(
+            margin: const EdgeInsets.only(top: 6),
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 240),
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final tag = options[index];
+                  final selected = _library.preferences.any(
+                    (preference) =>
+                        preference.toLowerCase() == tag.toLowerCase(),
+                  );
+                  return CheckboxListTile(
+                    dense: true,
+                    value: selected,
+                    title: Text(tag),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: (_) => _toggleMusicPreference(tag),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1278,6 +1328,7 @@ class _MusicScreenState extends State<MusicScreen> {
         const SizedBox(height: 18),
         _musicPreferenceHeading(),
         _buildMusicPreferenceTags(),
+        _buildMusicPreferenceResults(),
         const SizedBox(height: 18),
         _sectionHeading(
           _library.items.isEmpty ? 'Explore Music' : 'My saved songs',
@@ -1303,6 +1354,7 @@ class _MusicScreenState extends State<MusicScreen> {
             const SizedBox(width: 8),
             FilledButton(
               onPressed: _searching ? null : _searchMusic,
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
               child: _searching
                   ? const SizedBox(
                       width: 20,
@@ -1351,9 +1403,6 @@ class _MusicScreenState extends State<MusicScreen> {
             ),
           ),
         const SizedBox(height: 20),
-        _sectionHeading('Music with my People'),
-        _musicWithPeople(),
-        const SizedBox(height: 20),
         _sectionHeading('Recently Played'),
         if (_library.recentVideoIds.isEmpty)
           _empty('Songs I listen to will appear here.')
@@ -1369,10 +1418,8 @@ class _MusicScreenState extends State<MusicScreen> {
           trailing: FilledButton.tonalIcon(
             onPressed: _createPlaylist,
             style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 36),
+              minimumSize: const Size(0, 56),
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
             ),
             icon: const Icon(Icons.add, size: 18),
             label: const Text('New playlist'),
@@ -1400,6 +1447,9 @@ class _MusicScreenState extends State<MusicScreen> {
             );
           },
         ),
+        const SizedBox(height: 20),
+        _sectionHeading('Music with my People'),
+        _musicWithPeople(),
         const SizedBox(height: 20),
         _sectionHeading('Music Shared with Me'),
         _incomingMusic(),
@@ -1772,6 +1822,9 @@ class _MusicScreenState extends State<MusicScreen> {
   Widget _playlistCard(MusicPlaylist playlist) {
     final songs = playlist.videoIds.map(_item).whereType<MusicItem>().toList();
     final isLikedSongs = playlist.name.trim().toLowerCase() == 'liked songs';
+    if (playlist.isFavorite || isLikedSongs) {
+      return _featuredPlaylistCard(playlist, songs);
+    }
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -1892,4 +1945,62 @@ class _MusicScreenState extends State<MusicScreen> {
       ),
     );
   }
+
+  Widget _featuredPlaylistCard(MusicPlaylist playlist, List<MusicItem> songs) =>
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: _playlistArtwork(songs),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 8, 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          playlist.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          playlist.description.isEmpty
+                              ? '${songs.length} songs'
+                              : playlist.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
+                                color: AppTheme.ink.withValues(alpha: 0.78),
+                              ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (playlist.isFavorite)
+                    IconButton(
+                      tooltip: 'Refresh favorite songs',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _searching
+                          ? null
+                          : () => _refreshFavoritePlaylist(),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
 }

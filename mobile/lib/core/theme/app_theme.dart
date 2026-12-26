@@ -5,6 +5,7 @@ abstract final class AppTheme {
   static const screenTint = Color(0xFFE2EDFF);
   static const onboardingBlue = screenTint;
   static const bottomBarGold = Color(0xFFFFDC78);
+  static const cancelButton = Color(0xFFFFAAA1);
   static const goldHover = Color(0xFFF3C84B);
   static const goldSoft = Color(0xFFFFF4D2);
   static const cardBorder = Color(0xFFE6E2D8);

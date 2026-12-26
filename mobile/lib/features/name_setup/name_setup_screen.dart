@@ -25,6 +25,7 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
   late final TextEditingController _controller;
   PartialDateOfBirth? _dob;
   bool _hasName = false;
+  bool _dobExpanded = false;
 
   @override
   void initState() {
@@ -55,19 +56,8 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
     widget.onContinue(name, _dob);
   }
 
-  Future<void> _pickDob() async {
-    final picked = await showPartialDobPicker(context, initial: _dob);
-    if (picked != null && mounted) {
-      setState(() => _dob = picked.isEmpty ? null : picked);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final dobLabel = (_dob == null || _dob!.isEmpty)
-        ? 'Choose your Date of Birth (optional)'
-        : 'Date of Birth: ${_dob!.format()}';
-
     return Scaffold(
       backgroundColor: AppTheme.onboardingBlue,
       body: SafeArea(
@@ -129,35 +119,36 @@ class _NameSetupScreenState extends State<NameSetupScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          const TextSpan(
-                            children: [
-                              TextSpan(text: 'Choose your Date of Birth '),
-                              TextSpan(
-                                text: '(Optional)',
-                                style: TextStyle(fontStyle: FontStyle.italic),
-                              ),
-                            ],
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.cake_outlined),
+                          title: const Text('Date of Birth (optional)'),
+                          subtitle: Text(
+                            (_dob == null || _dob!.isEmpty)
+                                ? 'Not set'
+                                : _dob!.format(),
                           ),
-                          style: Theme.of(context).textTheme.titleLarge,
+                          trailing: Icon(
+                            _dobExpanded
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                          ),
+                          onTap: () => setState(
+                            () => _dobExpanded = !_dobExpanded,
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: dobLabel,
-                        onPressed: _pickDob,
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: AppTheme.ink,
-                        ),
-                        icon: const Icon(
-                          Icons.calendar_month_outlined,
-                          size: AppTheme.standardIconSize,
-                        ),
-                      ),
-                    ],
+                        if (_dobExpanded)
+                          PartialDobPicker(
+                            initial: _dob,
+                            onChanged: (value) => setState(
+                              () => _dob =
+                                  value == null || value.isEmpty ? null : value,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 26),
                   FilledButton(

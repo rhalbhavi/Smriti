@@ -23,6 +23,7 @@ class TalkScreen extends StatefulWidget {
     this.threads,
     this.activeThreadId,
     this.onActiveThreadChanged,
+    this.newChatRequest = 0,
     this.onThreadsChanged,
     this.recallService,
     this.recallStories = const [],
@@ -46,6 +47,7 @@ class TalkScreen extends StatefulWidget {
   final List<ChatThread>? threads;
   final int? activeThreadId;
   final ValueChanged<int?>? onActiveThreadChanged;
+  final int newChatRequest;
   final ValueChanged<List<ChatThread>>? onThreadsChanged;
   final GentleRecallService? recallService;
   final List<RecallStory> recallStories;
@@ -98,6 +100,54 @@ class _TalkScreenState extends State<TalkScreen>
       widget.onActiveThreadChanged?.call(id);
     } else {
       _localActiveThreadId = id;
+    }
+  }
+
+  void _startNewChat({required bool isWide}) {
+    _stopSpeech();
+    setState(() {
+      _setActiveThreadId(null);
+      _controller.clear();
+      if (!isWide) _sidebarOverride = false;
+    });
+    _entryController.forward(from: 0);
+    _focusNode.requestFocus();
+  }
+
+  void _selectThread(ChatThread thread, {required bool isWide}) {
+    _stopSpeech();
+    setState(() {
+      _setActiveThreadId(thread.id);
+      if (!isWide) _sidebarOverride = false;
+    });
+    _focusNode.requestFocus();
+  }
+
+  void _deleteThread(ChatThread thread) {
+    setState(() {
+      _threads.removeWhere((item) => item.id == thread.id);
+      if (_activeThreadId == thread.id) {
+        _setActiveThreadId(null);
+        _controller.clear();
+      }
+    });
+    if (_speakingMessageId?.startsWith('${thread.id}:') ?? false) {
+      _stopSpeech();
+    }
+    widget.onThreadsChanged?.call(_threads);
+  }
+
+  @override
+  void didUpdateWidget(covariant TalkScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.newChatRequest != widget.newChatRequest ||
+        (oldWidget.activeThreadId != null && widget.activeThreadId == null)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _controller.clear();
+        _entryController.forward(from: 0);
+        _focusNode.requestFocus();
+      });
     }
   }
 
@@ -224,40 +274,6 @@ class _TalkScreenState extends State<TalkScreen>
     await _tts.speak(text);
   }
 
-  void _startNewChat({required bool isWide}) {
-    _stopSpeech();
-    setState(() {
-      _setActiveThreadId(null);
-      _controller.clear();
-      if (!isWide) _sidebarOverride = false;
-    });
-    _entryController.forward(from: 0);
-    _focusNode.requestFocus();
-  }
-
-  void _selectThread(ChatThread thread, {required bool isWide}) {
-    _stopSpeech();
-    setState(() {
-      _setActiveThreadId(thread.id);
-      if (!isWide) _sidebarOverride = false;
-    });
-    _focusNode.requestFocus();
-  }
-
-  void _deleteThread(ChatThread thread) {
-    setState(() {
-      _threads.removeWhere((item) => item.id == thread.id);
-      if (_activeThreadId == thread.id) {
-        _setActiveThreadId(null);
-        _controller.clear();
-      }
-    });
-    if (_speakingMessageId?.startsWith('${thread.id}:') ?? false) {
-      _stopSpeech();
-    }
-    widget.onThreadsChanged?.call(_threads);
-  }
-
   Future<void> _submit() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
@@ -349,41 +365,7 @@ class _TalkScreenState extends State<TalkScreen>
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isWide = constraints.maxWidth >= 760;
-        final sidebarOpen = _sidebarOverride ?? isWide;
-        final sidebarWidth = isWide
-            ? _sidebarWidth.clamp(248.0, constraints.maxWidth * .55)
-            : (constraints.maxWidth - 24).clamp(0.0, _sidebarWidth);
-
-        return Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned.fill(
-              left: sidebarOpen && isWide ? _sidebarWidth + 12 : 0,
-              child: _buildMainChatArea(sidebarOpen: sidebarOpen),
-            ),
-            if (sidebarOpen && !isWide)
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: () => setState(() => _sidebarOverride = false),
-                  child: Container(color: Colors.black.withValues(alpha: 0.2)),
-                ),
-              ),
-            if (sidebarOpen)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: _buildSidebar(isWide: isWide, width: sidebarWidth),
-              ),
-          ],
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => _buildMainChatArea();
 
   Widget _buildSidebar({required bool isWide, required double width}) {
     return Container(
@@ -579,7 +561,7 @@ class _TalkScreenState extends State<TalkScreen>
     );
   }
 
-  Widget _buildMainChatArea({required bool sidebarOpen}) {
+  Widget _buildMainChatArea() {
     final activeMessages = _activeThread?.messages ?? const <ChatMessage>[];
     final displayName = widget.userName.trim().isEmpty
         ? 'Friend'
@@ -592,34 +574,6 @@ class _TalkScreenState extends State<TalkScreen>
       },
       child: Column(
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-              child: Wrap(
-                spacing: 4,
-                children: [
-                  IconButton(
-                    tooltip: sidebarOpen
-                        ? 'Close recent chats'
-                        : 'Open recent chats',
-                    onPressed: () =>
-                        setState(() => _sidebarOverride = !sidebarOpen),
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.all(4),
-                    constraints: const BoxConstraints(
-                      minWidth: 40,
-                      minHeight: 40,
-                    ),
-                    icon: const Icon(
-                      Icons.menu,
-                      size: AppTheme.standardIconSize,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
           Expanded(
             child: activeMessages.isNotEmpty
                 ? Column(

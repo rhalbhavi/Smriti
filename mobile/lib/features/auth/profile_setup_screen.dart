@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/services/profile_repository.dart';
+import '../../shared/widgets/partial_dob_picker.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({
@@ -45,6 +46,8 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   final _repository = ProfileRepository();
   late String _language;
   DateTime? _birthday;
+  PartialDateOfBirth? _birthdayParts;
+  bool _birthdayExpanded = false;
   bool _busy = false;
   String? _error;
 
@@ -60,6 +63,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _nameFocus.addListener(_trimTrailingSpacesWhenUnfocused);
     _language = widget.initialLanguage ?? widget.profile.preferredLanguage;
     _birthday = widget.profile.birthday;
+    _birthdayParts = _birthday == null
+        ? null
+        : PartialDateOfBirth(
+            day: _birthday!.day,
+            month: _birthday!.month,
+            year: _birthday!.year,
+          );
   }
 
   @override
@@ -204,53 +214,74 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         ),
                       ),
                       Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: AppStrings.supportedLocales
+                        child: DropdownMenu<String>(
+                          initialSelection: AppStrings.supportedLocales
                                   .any((item) => item.languageCode == _language)
                               ? _language
                               : 'en',
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                          ),
-                          items: [
+                          enableFilter: true,
+                          requestFocusOnTap: true,
+                          hintText: 'Search or choose a language',
+                          dropdownMenuEntries: [
                             for (final item in AppStrings.languageOptions)
-                              DropdownMenuItem(
+                              DropdownMenuEntry(
                                 value: item.locale.languageCode,
-                                child: Text(
-                                  '${item.nativeName} (${item.englishName})',
-                                ),
+                                label: item.nativeName == item.englishName
+                                    ? item.englishName
+                                    : '${item.nativeName} (${item.englishName})',
                               ),
                           ],
-                          onChanged: _busy
-                              ? null
-                              : (value) =>
-                                  setState(() => _language = value ?? 'en'),
+                          enabled: !_busy,
+                          onSelected: (value) =>
+                              setState(() => _language = value ?? 'en'),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 104,
-                        child: Text(
-                          'Birthday:',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _busy ? null : _chooseBirthday,
-                          icon: const Icon(Icons.cake_outlined),
-                          label: Text(
-                            _birthday == null
-                                ? 'Add (optional)'
-                                : '${_birthday!.day}/${_birthday!.month}/${_birthday!.year}',
+                  Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: const Icon(Icons.cake_outlined),
+                          title: const Text('Birthday (optional)'),
+                          subtitle: Text(
+                            _birthdayParts == null || _birthdayParts!.isEmpty
+                                ? 'Not set'
+                                : _birthdayParts!.format(),
                           ),
+                          trailing: Icon(
+                            _birthdayExpanded
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                          ),
+                          onTap: _busy
+                              ? null
+                              : () => setState(
+                                  () => _birthdayExpanded = !_birthdayExpanded,
+                                ),
                         ),
-                      ),
-                    ],
+                        if (_birthdayExpanded)
+                          PartialDobPicker(
+                            initial: _birthdayParts,
+                            onChanged: (value) {
+                              setState(() {
+                                _birthdayParts =
+                                    value == null || value.isEmpty ? null : value;
+                                _birthday = value?.day != null &&
+                                        value?.month != null &&
+                                        value?.year != null
+                                    ? DateTime(
+                                        value!.year!,
+                                        value.month!,
+                                        value.day!,
+                                      )
+                                    : null;
+                              });
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
@@ -291,9 +322,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         : const Text('Continue to Home'),
                   ),
                   const SizedBox(height: 4),
-                  TextButton(
+                  FilledButton(
                     onPressed: _busy ? null : () => _finish(skip: true),
-                    style: TextButton.styleFrom(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppTheme.cancelButton,
+                      foregroundColor: AppTheme.ink,
                       minimumSize: const Size(double.infinity, 56),
                       shape: const StadiumBorder(),
                     ),
@@ -305,16 +338,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           ),
         ),
       );
-
-  Future<void> _chooseBirthday() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _birthday ?? DateTime(1970),
-      firstDate: DateTime(1900),
-      lastDate: DateTime.now(),
-    );
-    if (picked != null) setState(() => _birthday = picked);
-  }
 
   String _normalizeName(String value) {
     final lettersAndSpaces = value.replaceAll(

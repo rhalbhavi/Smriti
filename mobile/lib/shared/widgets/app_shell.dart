@@ -109,6 +109,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   final List<ChatThread> _chatThreads = [];
   int? _activeChatThreadId;
+  int _chatResetToken = 0;
   int _nextChatId = 1;
 
   List<ContactRecord> _contacts = [];
@@ -439,6 +440,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   void _updateThreads(List<ChatThread> next) {
     final updated = [...next];
+    updated.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     setState(() {
       _chatThreads
         ..clear()
@@ -1501,6 +1503,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         userName: displayName,
         threads: _chatThreads,
         activeThreadId: _activeChatThreadId,
+        newChatRequest: _chatResetToken,
         onActiveThreadChanged: (id) => setState(() => _activeChatThreadId = id),
         onMusicIntent: _handleMusicIntent,
         onAssistantQuery: _answerWithLocalModel,
@@ -1831,7 +1834,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                         height: 40,
                                         child: Padding(
                                           padding: const EdgeInsets.only(
-                                            left: 16,
+                                            left: 18,
                                             right: 10,
                                           ),
                                           child: Row(
@@ -1860,20 +1863,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   ),
                                 ),
                               ),
-                            if (_sidebarCollapsed) const Spacer(),
-                            IconButton(
-                              tooltip: _sidebarCollapsed
-                                  ? 'Expand sidebar'
-                                  : 'Collapse sidebar',
-                              onPressed: () => setState(
-                                () => _sidebarCollapsed = !_sidebarCollapsed,
+                            if (_sidebarCollapsed)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 4),
+                                child: IconButton(
+                                  tooltip: 'Expand sidebar',
+                                  onPressed: () =>
+                                      setState(() => _sidebarCollapsed = false),
+                                  icon: const Icon(Icons.chevron_right),
+                                ),
+                              )
+                            else ...[
+                              IconButton(
+                                tooltip: 'Collapse sidebar',
+                                onPressed: () =>
+                                    setState(() => _sidebarCollapsed = true),
+                                icon: const Icon(Icons.chevron_left),
                               ),
-                              icon: Icon(
-                                _sidebarCollapsed
-                                    ? Icons.chevron_right
-                                    : Icons.chevron_left,
-                              ),
-                            ),
+                            ],
                           ],
                         ),
                         _SidebarItem(
@@ -1884,6 +1891,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             setState(() {
                               _selected = 0;
                               _topPage = null;
+                              _activeChatThreadId = null;
+                              _chatResetToken++;
                             });
                           },
                         ),
@@ -1969,8 +1978,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             ),
                           ),
                           Icon(
-                            Icons.drag_indicator,
-                            size: 18,
+                            Icons.more_vert,
+                            size: 16,
                             color: AppTheme.ink.withValues(alpha: 0.55),
                           ),
                         ],
@@ -2362,6 +2371,7 @@ class _SidebarItem extends StatelessWidget {
       onTap: onTap,
       dense: true,
       minLeadingWidth: collapsed ? 0 : 40,
+      hoverColor: AppTheme.goldHover,
     ),
   );
 }
