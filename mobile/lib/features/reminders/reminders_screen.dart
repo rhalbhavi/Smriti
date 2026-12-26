@@ -297,7 +297,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(labels[date.weekday - 1],
-                style: const TextStyle(fontSize: 12)),
+                style: const TextStyle(fontSize: 14)),
             const SizedBox(height: 4),
             Container(
               width: 34,
