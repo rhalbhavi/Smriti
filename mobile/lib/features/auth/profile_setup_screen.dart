@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/models/user_profile.dart';
 import '../../core/services/profile_repository.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/partial_dob_picker.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
