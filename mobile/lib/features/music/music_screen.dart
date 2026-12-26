@@ -858,7 +858,7 @@ class _MusicScreenState extends State<MusicScreen> {
                           dense: true,
                           title: Text('My groups'),
                           subtitle: Text(
-                            'Choose the group here, then confirm in WhatsApp. Smriti does not read group membership.',
+                            'Choose the group here, then confirm in WhatsApp. Simi does not read group membership.',
                           ),
                         ),
                         for (final group in _library.groups)
@@ -978,7 +978,7 @@ class _MusicScreenState extends State<MusicScreen> {
               builder: (context) => AlertDialog(
                 title: Text('Share with ${group.name}?'),
                 content: const Text(
-                  'Smriti cannot verify the WhatsApp recipient. Confirm only if you sent it to this group.',
+                  'Simi cannot verify the WhatsApp recipient. Confirm only if you sent it to this group.',
                 ),
                 actions: [
                   TextButton(
@@ -1030,7 +1030,7 @@ class _MusicScreenState extends State<MusicScreen> {
     }
     if (mounted) {
       _message(
-        'Sharing was prepared in WhatsApp. Sending and delivery are not confirmed by Smriti.',
+        'Sharing was prepared in WhatsApp. Sending and delivery are not confirmed by Simi.',
       );
     }
   }
@@ -1356,7 +1356,7 @@ class _MusicScreenState extends State<MusicScreen> {
         _incomingMusic(),
         const SizedBox(height: 18),
         const Text(
-          'Cloud sync needs a signed-in Supabase account and the music migration. Search needs the configured Smriti API. Web playback uses YouTube’s embedded player; other platforms open YouTube.',
+          'Cloud sync needs a signed-in Supabase account and the music migration. Search needs the configured Simi API. Web playback uses YouTube’s embedded player; other platforms open YouTube.',
           style: TextStyle(color: AppTheme.ink, fontSize: 14),
         ),
       ],

@@ -240,7 +240,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
       if (mounted) {
         setState(
           () => _profileError =
-              'Your sign-in worked, but Smriti could not load your profile. Check the connection or account database setup and try again.',
+              'Your sign-in worked, but Simi could not load your profile. Check the connection or account database setup and try again.',
         );
       }
     } finally {
@@ -398,7 +398,7 @@ class _SmritiAppState extends State<SmritiApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Smriti',
+      title: 'Simi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light.copyWith(
         visualDensity: _compactLayout

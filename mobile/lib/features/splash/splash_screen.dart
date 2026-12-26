@@ -62,7 +62,7 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(height: 20),
                   const Text(
-                    'Smriti',
+                    'Simi',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 38,
@@ -72,7 +72,7 @@ class _SplashScreenState extends State<SplashScreen>
                   ),
                   const SizedBox(height: 9),
                   const Text(
-                    'Connect, Cherish, Live',
+                    'Here for every chapter',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 22,

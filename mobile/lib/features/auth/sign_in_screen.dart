@@ -264,8 +264,8 @@ class _SignInScreenState extends State<SignInScreen> {
                     const SizedBox(height: 12),
                     Text(
                       widget.creatingAccount
-                          ? 'Create your Smriti account'
-                          : 'Welcome back to Smriti',
+                          ? 'Create your Simi account'
+                          : 'Welcome back to Simi',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),

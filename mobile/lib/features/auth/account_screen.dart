@@ -342,7 +342,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _signOutOthers() async {
     final confirm = await _confirm(
       'Sign out other devices?',
-      'Other Smriti sessions will need to sign in again. This device stays signed in.',
+      'Other Simi sessions will need to sign in again. This device stays signed in.',
       'Sign out other devices',
     );
     if (confirm != true) return;
@@ -461,7 +461,7 @@ class _AccountScreenState extends State<AccountScreen> {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text('Delete Smriti account?'),
+              title: const Text('Delete Simi account?'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,7 +472,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   if (ownedCircles.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     const Text(
-                      'Any Circle you still own will also be deleted, and its caregiver connections will end. Members keep their own Smriti accounts and private data.',
+                      'Any Circle you still own will also be deleted, and its caregiver connections will end. Members keep their own Simi accounts and private data.',
                     ),
                   ],
                   if (circleMemberships.any((circle) => circle['is_owner'] != true)) ...[
@@ -754,7 +754,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   Icons.delete_forever_outlined,
                   color: Theme.of(context).colorScheme.error,
                 ),
-                title: const Text('Delete Smriti account'),
+                title: const Text('Delete Simi account'),
                 subtitle: const Text(
                   'Permanently delete the cloud account and associated data.',
                 ),

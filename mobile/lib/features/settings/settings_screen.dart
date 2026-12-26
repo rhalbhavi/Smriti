@@ -100,7 +100,7 @@ class SettingsScreen extends StatelessWidget {
         child: ListTile(
           leading: const Icon(Icons.accessibility_new),
           title: const Text('Accessibility'),
-          subtitle: const Text('Adjust text size across Smriti'),
+          subtitle: const Text('Adjust text size across Simi'),
           trailing: const Icon(Icons.chevron_right),
           onTap: onAccessibilityTap,
         ),
@@ -120,7 +120,7 @@ class SettingsScreen extends StatelessWidget {
             secondary: const Icon(Icons.location_on_outlined),
             title: const Text('Location'),
             subtitle: const Text(
-              'Allow or deny Smriti access to your device’s location.',
+              'Allow or deny Simi access to your device’s location.',
             ),
             value: locationEnabled,
             onChanged: onLocationEnabledChanged,
@@ -134,7 +134,7 @@ class SettingsScreen extends StatelessWidget {
                 secondary: const Icon(Icons.psychology_outlined),
                 title: const Text('Personal memory'),
                 subtitle: const Text(
-                  'Use details you approve to personalise Smriti. It asks before saving.',
+                  'Use details you approve to personalise Simi. It asks before saving.',
                 ),
                 value: personalMemoryEnabled,
                 onChanged: onPersonalMemoryChanged,
@@ -232,7 +232,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             title: const Text('Delete account'),
             subtitle: const Text(
-              'Permanently delete your Smriti account and cloud data.',
+              'Permanently delete your Simi account and cloud data.',
             ),
             onTap: onDeleteAccountTap,
           ),

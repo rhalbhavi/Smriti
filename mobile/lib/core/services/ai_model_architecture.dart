@@ -131,7 +131,7 @@ class ModelConfigurationService {
     AIModelId.qwen3_06b,
   ];
 
-  /// A route is enabled only after a matching Smriti-specific score exists.
+  /// A route is enabled only after a matching Simi-specific score exists.
   double? validatedScore({
     required AIModelId model,
     required AIRequestCategory category,

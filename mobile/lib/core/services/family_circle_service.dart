@@ -73,7 +73,7 @@ class CaregiverConnection {
         id: row['connection_id'] as String,
         personId: row['person_id'] as String,
         circleId: row['circle_id'] as String,
-        displayName: row['display_name'] as String? ?? 'Smriti member',
+        displayName: row['display_name'] as String? ?? 'Simi member',
         phone: row['phone'] as String?,
         status: row['relation_status'] as String? ?? 'pending',
         isRecipient: row['is_recipient'] as bool? ?? false,

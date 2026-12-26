@@ -61,7 +61,7 @@ class AuthService {
     final client = SupabaseRuntime.client;
     if (client == null) {
       throw const AuthException(
-        'Cloud sign-in is not configured for this Smriti build.',
+        'Cloud sign-in is not configured for this Simi build.',
       );
     }
     return client;

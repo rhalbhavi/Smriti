@@ -188,7 +188,7 @@ class _MyContactsScreenState extends State<MyContactsScreen>
         ),
       const SizedBox(height: 8),
       const Text(
-        'Contacts and photos you choose for them stay in your private Smriti account.',
+        'Contacts and photos you choose for them stay in your private Simi account.',
       ),
     ],
   );

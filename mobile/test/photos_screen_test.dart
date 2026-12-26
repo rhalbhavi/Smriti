@@ -35,7 +35,7 @@ void main() {
       expect(find.text('Unidentified People'), findsNothing);
       await tester.tap(find.byTooltip('Choose photos and videos'));
       await tester.pump();
-      expect(find.text('Bring your memories into Smriti'), findsNWidgets(2));
+      expect(find.text('Bring your memories into Simi'), findsNWidgets(2));
       expect(find.text('Maybe Later'), findsOneWidget);
       expect(find.text('Choose Photos & Videos'), findsNWidgets(2));
       expect(find.textContaining('upload new Gallery items'), findsOneWidget);

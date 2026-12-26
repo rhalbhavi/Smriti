@@ -42,7 +42,7 @@ class YouTubeMusicService {
     final apiUrl = _resolvedApiBaseUrl;
     if (apiUrl.isEmpty) {
       throw const YouTubeMusicException(
-        'This app build has no Smriti music API URL configured.',
+        'This app build has no Simi music API URL configured.',
       );
     }
     final token = SupabaseRuntime.client?.auth.currentSession?.accessToken;
@@ -74,7 +74,7 @@ class YouTubeMusicService {
       rethrow;
     } catch (_) {
       throw const YouTubeMusicException(
-        'Could not reach the Smriti music service. Check your connection.',
+        'Could not reach the Simi music service. Check your connection.',
       );
     }
   }

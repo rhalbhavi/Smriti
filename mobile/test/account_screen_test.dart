@@ -86,7 +86,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Create your Smriti account'), findsOneWidget);
+    expect(find.text('Create your Simi account'), findsOneWidget);
     expect(find.text('Send SMS code'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Continue with Apple'), findsOneWidget);

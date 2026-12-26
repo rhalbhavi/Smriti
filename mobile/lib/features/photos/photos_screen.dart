@@ -299,7 +299,7 @@ class _PhotosScreenState extends State<PhotosScreen>
       builder: (context) => AlertDialog(
         title: const Text('Turn on on-device face grouping?'),
         content: const Text(
-          'Smriti will detect faces and create private face-match vectors on this device to group photos. This processes biometric data. Face vectors and names stay in this account’s encrypted local storage and are not uploaded. The face model may download once; only model files leave the device, never your photos. You can turn grouping off and clear its data at any time.',
+          'Simi will detect faces and create private face-match vectors on this device to group photos. This processes biometric data. Face vectors and names stay in this account’s encrypted local storage and are not uploaded. The face model may download once; only model files leave the device, never your photos. You can turn grouping off and clear its data at any time.',
         ),
         actions: [
           TextButton(
@@ -587,7 +587,7 @@ class _PhotosScreenState extends State<PhotosScreen>
               child: Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                  'To view photos and videos stored on your phone, open Smriti on that phone and sign in to your account there. Allow Gallery access when prompted. A desktop or browser sign-in cannot read your phone’s local Gallery.',
+                  'To view photos and videos stored on your phone, open Simi on that phone and sign in to your account there. Allow Gallery access when prompted. A desktop or browser sign-in cannot read your phone’s local Gallery.',
                 ),
               ),
             ),
@@ -800,7 +800,7 @@ class _PhotosScreenState extends State<PhotosScreen>
           if (names.isEmpty)
             Text(
               _faceGroupingEnabled
-                  ? 'Smriti groups recurring faces on this device. You choose the names and relationships.'
+                  ? 'Simi groups recurring faces on this device. You choose the names and relationships.'
                   : 'People you name in a photo appear here. On-device face grouping is optional.',
             ),
           const SizedBox(height: 8),
@@ -1449,9 +1449,9 @@ class _PhotosScreenState extends State<PhotosScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove from Smriti?'),
+        title: const Text('Remove from Simi?'),
         content: const Text(
-          'This removes the imported copy from your Smriti library. The original on your device will not be deleted.',
+          'This removes the imported copy from your Simi library. The original on your device will not be deleted.',
         ),
         actions: [
           TextButton(
@@ -1484,7 +1484,7 @@ class _PhotosScreenState extends State<PhotosScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Could not remove this item from Smriti.'),
+            content: Text('Could not remove this item from Simi.'),
           ),
         );
       }
@@ -1681,7 +1681,7 @@ class _PhotosScreenState extends State<PhotosScreen>
           child: Column(
             children: [
               Text(
-                'Choose from the photos you confirmed as $personName. Your choice updates this Smriti contact profile only.',
+                'Choose from the photos you confirmed as $personName. Your choice updates this Simi contact profile only.',
               ),
               const SizedBox(height: 12),
               Expanded(
@@ -2082,7 +2082,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
           itemBuilder: (_) => [
             const PopupMenuItem(
               value: 'remove',
-              child: Text('Remove from Smriti'),
+              child: Text('Remove from Simi'),
             ),
             const PopupMenuItem(value: 'tag', child: Text('Tag a person')),
             if (widget.albums.isNotEmpty) const PopupMenuDivider(),

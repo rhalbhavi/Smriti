@@ -223,9 +223,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Let Smriti show your device Gallery?'),
+          title: const Text('Let Simi show your device Gallery?'),
           content: const Text(
-            'Smriti needs access to the photos and videos stored on this device to show them in Gallery and keep that view up to date. Granting access does not upload or change your original files. Sharing an item is a separate action, and you can change this permission in your device settings.',
+            'Simi needs access to the photos and videos stored on this device to show them in Gallery and keep that view up to date. Granting access does not upload or change your original files. Sharing an item is a separate action, and you can change this permission in your device settings.',
           ),
           actions: [
             TextButton(
@@ -1011,7 +1011,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             isUser: false,
             text:
                 response ??
-                'The on-device assistant is unavailable right now. I can still answer supported questions from your saved Smriti information.',
+                'The on-device assistant is unavailable right now. I can still answer supported questions from your saved Simi information.',
           );
         }
       });
@@ -1319,8 +1319,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           ),
           content: Text(
             enabled
-                ? 'Smriti can use details you approve. It will ask before saving new memories.'
-                : 'Smriti will stop using saved personal memories. Existing details will remain saved until you ask to forget them.',
+                ? 'Simi can use details you approve. It will ask before saving new memories.'
+                : 'Simi will stop using saved personal memories. Existing details will remain saved until you ask to forget them.',
           ),
           actions: [
             TextButton(
@@ -1702,7 +1702,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                           if (isWide) ...[
                             const SizedBox(width: 8),
                             Text(
-                              'Smriti',
+                              'Simi',
                               style: Theme.of(context).textTheme.titleLarge,
                             ),
                           ],

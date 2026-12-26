@@ -42,7 +42,7 @@ class AccountChoiceScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Welcome to Smriti!',
+                    'Welcome to Simi!',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),

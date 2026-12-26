@@ -88,7 +88,7 @@ void main() {
     );
   });
 
-  test('declares only upstream-listed Smriti language coverage', () {
+  test('declares only upstream-listed Simi language coverage', () {
     for (final language in const [
       'en',
       'hi',

@@ -81,7 +81,7 @@ class ChatInputBar extends StatelessWidget {
                     textInputAction: TextInputAction.send,
                     onSubmitted: (_) => onSubmitted(),
                     decoration: const InputDecoration(
-                      hintText: 'Ask Smriti',
+                      hintText: 'Ask Simi',
                       hintStyle: TextStyle(
                         fontSize: 20,
                         color: Color(0xFF7A736D),
@@ -208,7 +208,7 @@ class ChatPromptSection extends StatelessWidget {
                   if (showCompanionImage)
                     Semantics(
                       image: true,
-                      label: 'Smriti companion',
+                      label: 'Simi companion',
                       child: const _FloatingCompanionImage(),
                     ),
                   if (showGreeting) ...[

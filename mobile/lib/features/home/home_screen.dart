@@ -174,7 +174,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Use your location?'),
         content: const Text(
-          'Allow Smriti to use your device location for local weather on Home.',
+          'Allow Simi to use your device location for local weather on Home.',
         ),
         actions: [
           TextButton(
@@ -234,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } on LocationPermissionPermanentlyDeniedException {
       _locationFailed(
-        'Location access is blocked for Smriti. Allow it in your device settings, then try again.',
+        'Location access is blocked for Simi. Allow it in your device settings, then try again.',
       );
     } on LocationServiceDisabledException {
       _locationFailed(

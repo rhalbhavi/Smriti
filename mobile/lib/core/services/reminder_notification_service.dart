@@ -179,7 +179,7 @@ class ReminderNotificationService {
           NotificationDetails(
             android: AndroidNotificationDetails(
               'smriti_reminders',
-              'Smriti Reminders',
+              'Simi Reminders',
               channelDescription: 'Daily task and medication reminders',
               importance: Importance.high,
               priority: Priority.high,

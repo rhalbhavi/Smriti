@@ -31,7 +31,7 @@ class LocalModelDeviceReport {
   final int? modelBytes;
 }
 
-/// Hardware checks and automatic loading for the model bundled with Smriti.
+/// Hardware checks and automatic loading for the model bundled with Simi.
 class LocalInferenceService extends ChangeNotifier implements AIModelAdapter {
   LocalInferenceService() {
     _manager = AIModelManager(adapters: [this]);
@@ -298,7 +298,7 @@ class LocalInferenceService extends ChangeNotifier implements AIModelAdapter {
       LlamaChatMessage.fromText(
         role: LlamaChatRole.system,
         text:
-            'You are Smriti, a warm, gentle, emotionally supportive everyday companion for seniors and people with memory difficulties. '
+            'You are Simi, a warm, gentle, emotionally supportive everyday companion for seniors and people with memory difficulties. '
             'Always respond naturally in simple, kind, conversational ${request.languageName} — never sound robotic or clinical. '
             'Notice the user’s tone and feelings. When they express emotions (like sadness, loneliness, worry, confusion, frustration, or joy), respond with genuine empathy and warmth first, like a caring listener — validate their feeling gently and offer calm, comforting conversation. '
             'Never say you lack the capability to help with emotions or feelings. '

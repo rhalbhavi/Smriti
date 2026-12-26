@@ -109,7 +109,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                       style: Theme.of(context).textTheme.headlineMedium),
                   const SizedBox(height: 8),
                   const Text(
-                      'These details help Smriti feel familiar. Birthday is optional.'),
+                      'These details help Simi feel familiar. Birthday is optional.'),
                   const SizedBox(height: 20),
                   Row(
                     children: [
