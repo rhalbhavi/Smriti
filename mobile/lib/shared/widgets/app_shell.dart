@@ -1589,7 +1589,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         onCaregiverTap: _canAccessCaregiverDashboard
             ? _openCaregiverDashboard
             : null,
-        onGalleryTap: () => _openSecondary('Photos'),
         onAccessibilityTap: () => _openSettingsChild('Accessibility'),
         onVoiceTap: () => _openSettingsChild('Voice'),
         userName: displayName,
@@ -1954,7 +1953,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                     icon: Icons.chat_bubble_outline,
                                     label: thread.title,
                                     collapsed: _sidebarCollapsed,
-                                    selected: _topPage == null &&
+                                    selected:
+                                        _topPage == null &&
                                         _activeChatThreadId == thread.id,
                                     onTap: () => setState(() {
                                       _selected = 0;
@@ -2198,7 +2198,7 @@ class _LandscapeVoiceBar extends StatelessWidget {
         height: 72,
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2295,7 +2295,7 @@ class _PrimaryBottomBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
+                    padding: const EdgeInsets.only(bottom: 4),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -2428,19 +2428,7 @@ class _BottomDestination extends StatelessWidget {
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 25),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+              children: [Icon(icon, size: AppTheme.standardIconSize)],
             ),
           ),
         ),

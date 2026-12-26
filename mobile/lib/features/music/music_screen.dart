@@ -1460,7 +1460,7 @@ class _MusicScreenState extends State<MusicScreen> {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final gridWidth = constraints.maxWidth.clamp(0.0, 760.0).toDouble();
+            final gridWidth = constraints.maxWidth.clamp(0.0, 332.0).toDouble();
             final cardWidth = (gridWidth - 12) / 2;
             return Align(
               alignment: Alignment.centerLeft,
@@ -1474,7 +1474,7 @@ class _MusicScreenState extends State<MusicScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: cardWidth + 78,
+                    mainAxisExtent: cardWidth + 110,
                   ),
                   itemBuilder: (context, index) =>
                       _playlistCard(_library.playlists[index]),
@@ -1920,7 +1920,9 @@ class _MusicScreenState extends State<MusicScreen> {
               playlist.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
             Text(
               playlist.isFavorite
@@ -1928,7 +1930,7 @@ class _MusicScreenState extends State<MusicScreen> {
                   : '${songs.length} songs',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodyLarge,
             ),
             Expanded(
               child: songs.isEmpty
@@ -2007,7 +2009,9 @@ class _MusicScreenState extends State<MusicScreen> {
                       playlist.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -2016,7 +2020,7 @@ class _MusicScreenState extends State<MusicScreen> {
                           : playlist.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: AppTheme.ink.withValues(alpha: 0.78),
                       ),
                     ),

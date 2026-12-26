@@ -1047,159 +1047,169 @@ class _PhotosScreenState extends State<PhotosScreen>
           ),
           LayoutBuilder(
             builder: (context, constraints) {
-              final columns = constraints.maxWidth < 600
-                  ? 3
-                  : (constraints.maxWidth / 150).floor().clamp(4, 8);
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: entries.length + 1,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: .7,
-                ),
-                itemBuilder: (context, index) {
-                  if (index == entries.length) {
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: _createAlbum,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AspectRatio(
-                            aspectRatio: 1,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: Theme.of(context).dividerColor,
-                                ),
-                              ),
-                              child: const Center(
-                                child: Icon(Icons.add, size: 30),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'Create Album',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  final entry = entries[index];
-                  final photo = _photos
-                      .where((item) => item.id == entry.$3)
-                      .firstOrNull;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => _selectAlbum(entry.$2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AspectRatio(
-                          aspectRatio: 1,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(14),
-                            child: photo == null
-                                ? ColoredBox(
+              final gridWidth = (constraints.maxWidth + 4)
+                  .clamp(0.0, 332.0)
+                  .toDouble();
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: gridWidth,
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: entries.length + 1,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: .7,
+                        ),
+                    itemBuilder: (context, index) {
+                      if (index == entries.length) {
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: _createAlbum,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AspectRatio(
+                                aspectRatio: 1,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
                                     color: Theme.of(
                                       context,
                                     ).colorScheme.surfaceContainerHighest,
-                                    child: Center(
-                                      child: Icon(entry.$5, size: 30),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Theme.of(context).dividerColor,
                                     ),
-                                  )
-                                : photo.mediaType == 'video'
-                                ? const ColoredBox(
-                                    color: Color(0xffe8ded5),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.play_circle_outline,
-                                        size: 34,
-                                      ),
-                                    ),
-                                  )
-                                : Image.memory(photo.bytes, fit: BoxFit.cover),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.$1,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                                  ),
+                                  child: const Center(
+                                    child: Icon(Icons.add, size: 30),
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (_albums.contains(entry.$1))
-                              PopupMenuButton<String>(
-                                padding: EdgeInsets.zero,
-                                iconSize: 19,
-                                tooltip: 'Album options',
-                                onSelected: (action) {
-                                  if (action == 'rename') {
-                                    _renameAlbum(entry.$1);
-                                  }
-                                  if (action == 'details') {
-                                    _editAlbum(entry.$1);
-                                  }
-                                  if (action == 'cover') {
-                                    _chooseAlbumCover(entry.$1);
-                                  }
-                                  if (action == 'favorite') {
-                                    _toggleAlbumFavorite(entry.$1);
-                                  }
-                                  if (action == 'delete') {
-                                    _deleteAlbum(entry.$1);
-                                  }
-                                },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'rename',
-                                    child: Text('Rename'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'details',
-                                    child: Text('Edit description'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'cover',
-                                    child: Text('Choose cover'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'favorite',
-                                    child: Text('Toggle favourite'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'delete',
-                                    child: Text('Delete album'),
-                                  ),
-                                ],
+                              const SizedBox(height: 4),
+                              const Text(
+                                'Create Album',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            ],
+                          ),
+                        );
+                      }
+                      final entry = entries[index];
+                      final photo = _photos
+                          .where((item) => item.id == entry.$3)
+                          .firstOrNull;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _selectAlbum(entry.$2),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AspectRatio(
+                              aspectRatio: 1,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(14),
+                                child: photo == null
+                                    ? ColoredBox(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerHighest,
+                                        child: Center(
+                                          child: Icon(entry.$5, size: 30),
+                                        ),
+                                      )
+                                    : photo.mediaType == 'video'
+                                    ? const ColoredBox(
+                                        color: Color(0xffe8ded5),
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.play_circle_outline,
+                                            size: 34,
+                                          ),
+                                        ),
+                                      )
+                                    : Image.memory(
+                                        photo.bytes,
+                                        fit: BoxFit.cover,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    entry.$1,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (_albums.contains(entry.$1))
+                                  PopupMenuButton<String>(
+                                    padding: EdgeInsets.zero,
+                                    iconSize: 19,
+                                    tooltip: 'Album options',
+                                    onSelected: (action) {
+                                      if (action == 'rename') {
+                                        _renameAlbum(entry.$1);
+                                      }
+                                      if (action == 'details') {
+                                        _editAlbum(entry.$1);
+                                      }
+                                      if (action == 'cover') {
+                                        _chooseAlbumCover(entry.$1);
+                                      }
+                                      if (action == 'favorite') {
+                                        _toggleAlbumFavorite(entry.$1);
+                                      }
+                                      if (action == 'delete') {
+                                        _deleteAlbum(entry.$1);
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'rename',
+                                        child: Text('Rename'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'details',
+                                        child: Text('Edit description'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'cover',
+                                        child: Text('Choose cover'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'favorite',
+                                        child: Text('Toggle favourite'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text('Delete album'),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                            Text(
+                              '${entry.$4} items',
+                              maxLines: 1,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ],
                         ),
-                        Text(
-                          '${entry.$4} items',
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               );
             },
           ),

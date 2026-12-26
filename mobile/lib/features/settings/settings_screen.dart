@@ -17,7 +17,6 @@ class SettingsScreen extends StatelessWidget {
     this.onCalendarTap,
     this.onFamilyTap,
     this.onCaregiverTap,
-    this.onGalleryTap,
     this.onAccessibilityTap,
     this.onVoiceTap,
     this.userName = 'Friend',
@@ -40,7 +39,6 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback? onCalendarTap;
   final VoidCallback? onFamilyTap;
   final VoidCallback? onCaregiverTap;
-  final VoidCallback? onGalleryTap;
   final VoidCallback? onAccessibilityTap;
   final VoidCallback? onVoiceTap;
   final String userName;
@@ -71,259 +69,315 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
       child: ListView(
-    padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-    children: [
-      Text(
-        AppStrings.of(context).get('settings'),
-        style: Theme.of(context).textTheme.headlineMedium,
-      ),
-      const SizedBox(height: 16),
-      if (onUserNameChanged != null)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.person_outline),
-                  title: const Text('Your Name'),
-                ),
-                _InlineNameField(
-                  initialValue: userName,
-                  onChanged: onUserNameChanged!,
-                ),
-              ],
-            ),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
+        children: [
+          Text(
+            AppStrings.of(context).get('settings'),
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
-        ),
-      if (onDobChanged != null)
-        Card(
-          child: ExpansionTile(
-            leading: const Icon(Icons.cake_outlined),
-            iconColor: const Color(0xFFF2C94C),
-            title: const Text('Date of Birth'),
-            subtitle: Text(
-              (dob == null || dob!.isEmpty)
-                  ? 'Not set (optional)'
-                  : dob!.format(),
-            ),
-            children: [
-              PartialDobPicker(
-                initial: dob,
-                onChanged: (value) => onDobChanged?.call(
-                  value == null || value.isEmpty ? null : value,
-                ),
-              ),
-            ],
-          ),
-        ),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.language),
-                title: const Text('Language'),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) => DropdownMenu<Locale>(
-                  width: constraints.maxWidth,
-                  initialSelection: locale,
-                  enableFilter: true,
-                  requestFocusOnTap: true,
-                  textStyle: theme.listTileTheme.titleTextStyle?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                  menuHeight: 360,
-                  alignmentOffset: const Offset(0, 50),
-                  inputDecorationTheme: const InputDecorationTheme(
-                    isDense: true,
-                    constraints: BoxConstraints(
-                      minHeight: 48,
-                      maxHeight: 48,
-                    ),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                  ),
-                  hintText: 'Search or choose a language',
-                  dropdownMenuEntries: [
-                    for (final option in AppStrings.languageOptions)
-                      DropdownMenuEntry(
-                        value: option.locale,
-                        label: option.nativeName == option.englishName
-                            ? option.englishName
-                            : '${option.nativeName} (${option.englishName})',
-                      ),
-                  ],
-                  onSelected: (selected) {
-                    if (selected != null) onLocaleChanged(selected);
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.accessibility_new),
-          title: const Text('Accessibility'),
-          subtitle: const Text('Adjust text size across Simi'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onAccessibilityTap,
-        ),
-      ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.record_voice_over_outlined),
-          title: const Text('Voice'),
-          subtitle: const Text('Speaking speed and voice controls'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onVoiceTap,
-        ),
-      ),
-      if (onLocationEnabledChanged != null)
-        Card(
-          child: SwitchListTile(
-            secondary: const Icon(Icons.location_on_outlined),
-            title: const Text('Location'),
-            subtitle: const Text(
-              'Allow or deny Simi access to your device’s location.',
-            ),
-            value: locationEnabled,
-            onChanged: onLocationEnabledChanged,
-          ),
-        ),
-      if (onPersonalMemoryChanged != null)
-        Card(
-          child: Column(
-            children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.psychology_outlined),
-          title: const Text('Personal Memory'),
-                subtitle: const Text(
-                  'Use details you approve to personalise Simi. It asks before saving.',
-                ),
-                value: personalMemoryEnabled,
-                onChanged: onPersonalMemoryChanged,
-              ),
-              if (personalMemories.isNotEmpty)
-                ExpansionTile(
-                  title: Text('${personalMemories.length} Saved Details'),
-                  subtitle: const Text(
-                    'Review, correct, or forget details in Chat.',
-                  ),
+          const SizedBox(height: 16),
+          if (onUserNameChanged != null)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final memory in personalMemories)
-                      ListTile(
-                        title: Text(memory.content),
-                        subtitle: Text(memory.topic),
-                        trailing: IconButton(
-                          tooltip: 'Forget saved detail',
-                          onPressed: onPersonalMemoryDeleted == null
-                              ? null
-                              : () => onPersonalMemoryDeleted!(memory),
-                          icon: const Icon(Icons.delete_outline),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.person_outline),
+                      title: const Text('Your Name'),
+                    ),
+                    _InlineNameField(
+                      initialValue: userName,
+                      onChanged: onUserNameChanged!,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (onDobChanged != null)
+            _DateOfBirthCard(dob: dob, onChanged: onDobChanged!),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.language),
+                    title: const Text('Language'),
+                  ),
+                  LayoutBuilder(
+                    builder: (context, constraints) => DropdownMenu<Locale>(
+                      width: constraints.maxWidth,
+                      initialSelection: locale,
+                      enableFilter: true,
+                      requestFocusOnTap: true,
+                      textStyle: theme.listTileTheme.titleTextStyle?.copyWith(
+                        fontWeight: FontWeight.w500,
+                      ),
+                      menuHeight: 360,
+                      alignmentOffset: const Offset(0, 50),
+                      inputDecorationTheme: const InputDecorationTheme(
+                        isDense: true,
+                        constraints: BoxConstraints(
+                          minHeight: 48,
+                          maxHeight: 48,
+                        ),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
                         ),
                       ),
-                  ],
+                      hintText: 'Search or choose a language',
+                      dropdownMenuEntries: [
+                        for (final option in AppStrings.languageOptions)
+                          DropdownMenuEntry(
+                            value: option.locale,
+                            label: option.nativeName == option.englishName
+                                ? option.englishName
+                                : '${option.nativeName} (${option.englishName})',
+                          ),
+                      ],
+                      onSelected: (selected) {
+                        if (selected != null) onLocaleChanged(selected);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.accessibility_new),
+              title: const Text('Accessibility'),
+              subtitle: const Text('Adjust text size across Simi'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onAccessibilityTap,
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.record_voice_over_outlined),
+              title: const Text('Voice'),
+              subtitle: const Text('Speaking speed and voice controls'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onVoiceTap,
+            ),
+          ),
+          if (onLocationEnabledChanged != null)
+            Card(
+              child: SwitchListTile(
+                secondary: const Icon(Icons.location_on_outlined),
+                title: const Text('Location'),
+                subtitle: const Text(
+                  'Allow or deny Simi access to your device’s location.',
                 ),
-            ],
+                value: locationEnabled,
+                onChanged: onLocationEnabledChanged,
+              ),
+            ),
+          if (onPersonalMemoryChanged != null)
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    secondary: const Icon(Icons.psychology_outlined),
+                    title: const Text('Personal Memory'),
+                    subtitle: const Text(
+                      'Use details you approve to personalise Simi. It asks before saving.',
+                    ),
+                    value: personalMemoryEnabled,
+                    onChanged: onPersonalMemoryChanged,
+                  ),
+                  if (personalMemories.isNotEmpty)
+                    ExpansionTile(
+                      title: Text('${personalMemories.length} Saved Details'),
+                      subtitle: const Text(
+                        'Review, correct, or forget details in Chat.',
+                      ),
+                      children: [
+                        for (final memory in personalMemories)
+                          ListTile(
+                            title: Text(memory.content),
+                            subtitle: Text(memory.topic),
+                            trailing: IconButton(
+                              tooltip: 'Forget saved detail',
+                              onPressed: onPersonalMemoryDeleted == null
+                                  ? null
+                                  : () => onPersonalMemoryDeleted!(memory),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: const Text('Calendar'),
+              subtitle: const Text('Events and important dates'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onCalendarTap,
+            ),
           ),
-        ),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.calendar_month_outlined),
-          title: const Text('Calendar'),
-          subtitle: const Text('Events and important dates'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: onCalendarTap,
-        ),
+          if (onFamilyTap != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.family_restroom_outlined),
+                title: const Text('Family Circle'),
+                subtitle: const Text(
+                  'Invite people to content you choose to share',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onFamilyTap,
+              ),
+            ),
+          if (onCaregiverTap != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.volunteer_activism_outlined),
+                title: const Text('Caregiver Dashboard'),
+                subtitle: const Text('View information shared with you'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onCaregiverTap,
+              ),
+            ),
+          if (!showCreateAccount)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.account_circle_outlined),
+                title: const Text('Account and Sync'),
+                subtitle: const Text(
+                  'Sign in or continue with local session data',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onAccountTap,
+              ),
+            ),
+          if (showCreateAccount && onCreateAccountTap != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cloud_upload_outlined),
+                title: const Text('Create an Account'),
+                subtitle: const Text(
+                  'Keep your progress and sync across devices',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: onCreateAccountTap,
+              ),
+            ),
+          if (!showCreateAccount && onDeleteAccountTap != null)
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                title: const Text('Delete Account'),
+                subtitle: const Text(
+                  'Permanently delete your Simi account and cloud data.',
+                ),
+                onTap: onDeleteAccountTap,
+              ),
+            ),
+        ],
       ),
-      if (onFamilyTap != null)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.family_restroom_outlined),
-            title: const Text('Family Circle'),
-            subtitle: const Text(
-              'Invite people to content you choose to share',
+    );
+  }
+}
+
+class _DateOfBirthCard extends StatefulWidget {
+  const _DateOfBirthCard({required this.dob, required this.onChanged});
+
+  final PartialDateOfBirth? dob;
+  final ValueChanged<PartialDateOfBirth?> onChanged;
+
+  @override
+  State<_DateOfBirthCard> createState() => _DateOfBirthCardState();
+}
+
+class _DateOfBirthCardState extends State<_DateOfBirthCard> {
+  bool _expanded = false;
+
+  void _toggleExpanded() => setState(() => _expanded = !_expanded);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final headingStyle = theme.listTileTheme.titleTextStyle?.copyWith(
+      fontWeight: FontWeight.w700,
+    );
+    final selectedStyle = theme.listTileTheme.titleTextStyle?.copyWith(
+      fontWeight: FontWeight.w500,
+    );
+    final value = widget.dob == null || widget.dob!.isEmpty
+        ? 'Not set (optional)'
+        : widget.dob!.format();
+
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: _toggleExpanded,
+            borderRadius: BorderRadius.circular(24),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Row(
+                children: [
+                  const SizedBox(width: 40, child: Icon(Icons.cake_outlined)),
+                  const SizedBox(width: 16),
+                  Expanded(child: Text('Date of Birth', style: headingStyle)),
+                  Icon(
+                    _expanded ? Icons.expand_less : Icons.expand_more,
+                    color: _expanded ? const Color(0xFFF2C94C) : AppTheme.ink,
+                  ),
+                ],
+              ),
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onFamilyTap,
           ),
-        ),
-      if (onGalleryTap != null)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Gallery'),
-            subtitle: const Text('Choose media and manage your Albums'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onGalleryTap,
-          ),
-        ),
-      if (onCaregiverTap != null)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.volunteer_activism_outlined),
-            title: const Text('Caregiver Dashboard'),
-            subtitle: const Text('View information shared with you'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onCaregiverTap,
-          ),
-        ),
-      if (!showCreateAccount)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.account_circle_outlined),
-          title: const Text('Account and Sync'),
-            subtitle: const Text('Sign in or continue with local session data'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onAccountTap,
-          ),
-        ),
-      if (showCreateAccount && onCreateAccountTap != null)
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.cloud_upload_outlined),
-            title: const Text('Create an Account'),
-            subtitle: const Text('Keep your progress and sync across devices'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: onCreateAccountTap,
-          ),
-        ),
-      if (!showCreateAccount && onDeleteAccountTap != null)
-        Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.delete_forever_outlined,
-              color: Theme.of(context).colorScheme.error,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: InkWell(
+              onTap: _toggleExpanded,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: AppTheme.cardBorder),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Text(value, style: selectedStyle),
+              ),
             ),
-            title: const Text('Delete Account'),
-            subtitle: const Text(
-              'Permanently delete your Simi account and cloud data.',
-            ),
-            onTap: onDeleteAccountTap,
           ),
-        ),
-      ],
+          if (_expanded)
+            PartialDobPicker(
+              initial: widget.dob,
+              onChanged: (value) => widget.onChanged(
+                value == null || value.isEmpty ? null : value,
+              ),
+            ),
+        ],
       ),
     );
   }
 }
 
 class _InlineNameField extends StatefulWidget {
-  const _InlineNameField({
-    required this.initialValue,
-    required this.onChanged,
-  });
+  const _InlineNameField({required this.initialValue, required this.onChanged});
 
   final String initialValue;
   final ValueChanged<String> onChanged;
@@ -387,9 +441,9 @@ class _InlineNameFieldState extends State<_InlineNameField> {
     inputFormatters: [
       FilteringTextInputFormatter.allow(RegExp(r'[\p{L} ]', unicode: true)),
     ],
-    style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
-      fontWeight: FontWeight.w500,
-    ),
+    style: Theme.of(
+      context,
+    ).listTileTheme.titleTextStyle?.copyWith(fontWeight: FontWeight.w500),
     decoration: const InputDecoration(
       isDense: true,
       constraints: BoxConstraints(minHeight: 48, maxHeight: 48),

@@ -474,18 +474,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 ).textTheme.bodyMedium?.copyWith(color: AppTheme.ink),
               ),
             ),
-            if (_weather != null &&
-                !_weatherLoading &&
-                _weatherError == null) ...[
+            if (_weatherLoading ||
+                (_weather != null && _weatherError == null)) ...[
               const SizedBox(width: 8),
               const Text('·'),
               const SizedBox(width: 8),
-              Icon(Icons.cloud_outlined, size: 16, color: AppTheme.ink),
+              if (_weatherLoading)
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                const Icon(Icons.cloud_outlined, size: 16, color: AppTheme.ink),
               const SizedBox(width: 4),
               Flexible(
                 flex: 2,
                 child: Text(
-                  '${_weather!.locationName}, ${_weather!.temperatureCelsius}°C, ${_weather!.condition}',
+                  _weatherLoading
+                      ? 'Getting your location…'
+                      : '${_weather!.locationName}, ${_weather!.temperatureCelsius}°C, ${_weather!.condition}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
@@ -503,17 +511,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildLocationWeatherStatus(BuildContext context) {
-    if (!_weatherLoading && _weatherError == null && _weather != null) {
-      return const SizedBox.shrink();
-    }
-    if (!_weatherLoading && _weatherError == null && _weather == null) {
+    if (_weatherLoading || _weatherError == null) {
       return const SizedBox.shrink();
     }
 
-    final message = _weatherLoading
-        ? 'Getting your location…'
-        : _weatherError ??
-              '${_weather!.locationName} · ${_weather!.temperatureCelsius}°C · ${_weather!.condition}';
+    final message = _weatherError!;
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Row(
@@ -619,7 +621,6 @@ class _HomeScreenState extends State<HomeScreen> {
       headline: children.isEmpty ? 'Nothing scheduled' : '',
       subtitle: children.isEmpty ? 'No reminders due' : '',
       content: children.isEmpty ? null : Column(children: children),
-      onTap: widget.onOpenReminders,
     );
   }
 
@@ -705,31 +706,32 @@ class _HomeScreenState extends State<HomeScreen> {
     return date.year == today.year ? monthDay : '$monthDay ${date.year}';
   }
 
-  Widget _homeUndatedRow(BuildContext context, ReminderRecord reminder) => SizedBox(
-    height: 48,
-    child: Row(
-      children: [
-        const Icon(Icons.notifications_none, size: 19),
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            reminder.text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
-              fontWeight: FontWeight.w600,
+  Widget _homeUndatedRow(BuildContext context, ReminderRecord reminder) =>
+      SizedBox(
+        height: 48,
+        child: Row(
+          children: [
+            const Icon(Icons.notifications_none, size: 19),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                reminder.text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).listTileTheme.titleTextStyle?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
-          ),
+            IconButton(
+              tooltip: 'Complete ${reminder.text}',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _completeHomeUndatedReminder(reminder),
+              icon: const Icon(Icons.check_circle_outline, size: 21),
+            ),
+          ],
         ),
-        IconButton(
-          tooltip: 'Complete ${reminder.text}',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => _completeHomeUndatedReminder(reminder),
-          icon: const Icon(Icons.check_circle_outline, size: 21),
-        ),
-      ],
-    ),
-  );
+      );
 
   void _completeHomeReminder(UpcomingReminderItem item) {
     final reminder = widget.reminders

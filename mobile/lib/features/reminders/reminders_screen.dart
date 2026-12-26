@@ -523,9 +523,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
 
   Widget _upcomingTile(UpcomingReminderItem item) => ListTile(
         contentPadding: EdgeInsets.zero,
-        leading: CircleAvatar(
-            backgroundColor: AppTheme.goldSoft,
-            child: Icon(_upcomingIcon(item), color: AppTheme.ink)),
+        minLeadingWidth: 19,
+        horizontalTitleGap: 7,
+        leading: Icon(_upcomingIcon(item), color: AppTheme.ink, size: 19),
         title: Text(item.title,
             style: const TextStyle(fontWeight: FontWeight.w600)),
             subtitle: Text(
