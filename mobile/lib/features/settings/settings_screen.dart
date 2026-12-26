@@ -80,12 +80,21 @@ class SettingsScreen extends StatelessWidget {
       const SizedBox(height: 16),
       if (onUserNameChanged != null)
         Card(
-          child: ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Your Name'),
-            subtitle: _InlineNameField(
-              initialValue: userName,
-              onChanged: onUserNameChanged!,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('Your Name'),
+                ),
+                _InlineNameField(
+                  initialValue: userName,
+                  onChanged: onUserNameChanged!,
+                ),
+              ],
             ),
           ),
         ),
@@ -383,8 +392,8 @@ class _InlineNameFieldState extends State<_InlineNameField> {
     ),
     decoration: const InputDecoration(
       isDense: true,
-      border: InputBorder.none,
-      contentPadding: EdgeInsets.zero,
+      constraints: BoxConstraints(minHeight: 48, maxHeight: 48),
+      contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     ),
     onSubmitted: (_) {
       _commit();

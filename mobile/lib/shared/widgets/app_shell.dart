@@ -1686,7 +1686,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           child: SizedBox(
             height: 1,
             width: double.infinity,
-            child: ColoredBox(color: AppTheme.bottomBarGold),
+            child: ColoredBox(color: AppTheme.cardBorder),
           ),
         ),
         title: SizedBox(

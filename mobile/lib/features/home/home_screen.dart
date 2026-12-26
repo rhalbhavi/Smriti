@@ -177,18 +177,30 @@ class _HomeScreenState extends State<HomeScreen> {
           'Allow Simi to use your device location for local weather on Home.',
         ),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Not now'),
+          SizedBox(
+            width: 122,
+            height: 56,
+            child: FilledButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.cancelButton,
+                foregroundColor: AppTheme.ink,
+              ),
+              child: const Text('Not now'),
+            ),
           ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop(true);
-              // Start the platform request in this same tap callback. Browsers
-              // require the geolocation call to follow a user gesture.
-              unawaited(_loadDeviceLocation());
-            },
-            child: const Text('Continue'),
+          SizedBox(
+            width: 122,
+            height: 56,
+            child: FilledButton(
+              onPressed: () {
+                Navigator.of(context).pop(true);
+                // Start the platform request in this same tap callback. Browsers
+                // require the geolocation call to follow a user gesture.
+                unawaited(_loadDeviceLocation());
+              },
+              child: const Text('Continue'),
+            ),
           ),
         ],
       ),
