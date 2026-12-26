@@ -1,0 +1,36 @@
+{
+  "services": {
+    "smriti_site": {
+      "root": "mobile/",
+      "framework": "other",
+      "installCommand": "bash tool/install_flutter_for_vercel.sh",
+      "buildCommand": "bash tool/flutter_with_supabase.sh build web --release",
+      "outputDirectory": "build/web",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "smriti_api": {
+      "root": "backend/",
+      "framework": "fastapi",
+      "entrypoint": "app.main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/v1/(.*)",
+      "destination": { "service": "smriti_api" }
+    },
+    {
+      "source": "/health",
+      "destination": { "service": "smriti_api" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "smriti_site" }
+    }
+  ]
+}

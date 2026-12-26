@@ -15,13 +15,13 @@ cd mobile && flutter pub get && cd ..
 ./scripts/flutter_with_supabase.sh run -d chrome
 ```
 
-The shared wrapper passes Supabase settings into every Flutter build, including native app builds and web releases. It reads `mobile/.env` locally and uses environment variables supplied by CI or Vercel when present. The wrapper stops with a clear error if either value is missing, so an unconfigured sign-in screen cannot slip into a release built through this workflow. `mobile/.env` is ignored by Git; commit no project credentials. The Supabase publishable key is a client key and must never be replaced with a service-role key.
+The shared wrapper passes Supabase settings into every Flutter build, including native app builds and web releases. It reads `mobile/.env` locally and uses environment variables supplied by CI or Vercel when present. The wrapper stops with a clear error if either Supabase value is missing, so an unconfigured sign-in screen cannot slip into a release built through this workflow. `SMRITI_API_BASE_URL` is optional and enables backend-powered music metadata and account deletion. `mobile/.env` is ignored by Git; commit no project credentials. The Supabase publishable key is a client key and must never be replaced with a service-role key.
 
 ```sh
 ./scripts/flutter_with_supabase.sh build web --release
 ```
 
-For Vercel, create a separate project for the Flutter site so the existing FastAPI project stays intact. Set its Root Directory to `mobile` and Framework Preset to `Other`; `mobile/vercel.json` supplies the Flutter SDK install step, web build command, SPA rewrite, and output directory. Add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to Development, Preview, and Production. The build stops if either is missing. Redeploy after adding or changing variables because Flutter embeds them in the web bundle.
+For a single Vercel site, use the repository-root `vercel.json` with Vercel Services. Set the Vercel project's Root Directory to the repository root and Framework Preset to Services. It builds Flutter from `mobile/`, FastAPI from `backend/`, routes `/v1/*` and `/health` to FastAPI, and sends other requests to Flutter. The web app calls the API on its own origin, so this setup does not need `SMRITI_API_BASE_URL` or cross-origin CORS configuration. Add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `YOUTUBE_DATA_API_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to the Vercel project environments; keep Twilio values there only if account deletion should send SMS notices. The Flutter build removes backend-only keys from its environment before invoking the toolchain. The build stops if either Supabase client value is missing. Redeploy after adding or changing variables because Flutter embeds its values in the web bundle.
 
 For CI builds, expose those same two environment variables to the build job and call the wrapper for `run`, `build apk`, `build appbundle`, or `build web`. Direct `flutter run` / `flutter build` commands bypass this check and can still produce an unconfigured build. Apply the SQL migrations in `../supabase/migrations/` to the Supabase project before using cloud records.
 

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../data/supabase_runtime.dart';
@@ -17,6 +18,7 @@ class YouTubeMusicService {
     : _client = client ?? http.Client();
 
   static const apiBaseUrl = String.fromEnvironment('SMRITI_API_BASE_URL');
+  String get _resolvedApiBaseUrl => kIsWeb ? Uri.base.origin : apiBaseUrl;
   final http.Client _client;
 
   Future<List<MusicItem>> search(String query) async {
@@ -37,7 +39,8 @@ class YouTubeMusicService {
   }
 
   Future<http.Response> _post(String path, Map<String, Object?> body) async {
-    if (apiBaseUrl.isEmpty) {
+    final apiUrl = _resolvedApiBaseUrl;
+    if (apiUrl.isEmpty) {
       throw const YouTubeMusicException(
         'This app build has no Smriti music API URL configured.',
       );
@@ -48,7 +51,7 @@ class YouTubeMusicService {
       final response = await _client
           .post(
             Uri.parse(
-              '${apiBaseUrl.replaceFirst(RegExp(r'/$'), '')}/v1/music$guestPath$path',
+              '${apiUrl.replaceFirst(RegExp(r'/$'), '')}/v1/music$guestPath$path',
             ),
             headers: {
               'Content-Type': 'application/json',
